@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, use } from "react"
 import { useRouter } from "next/navigation"
 import { jwtDecode } from "jwt-decode"
-import { PlayBook } from "@/class/playbook.class"
+import { PlayBook, resolveBookCoverUrl } from "@/class/playbook.class"
 import { toast } from "sonner"
 import { Toaster } from "@/components/ui/sonner"
 import {
@@ -108,6 +108,7 @@ interface BookDetailData {
     topic5: string | null
     opac_flg: string
     has_cover: string | null
+    cover_path?: string | null
     status: string
     material: string
     collection: string
@@ -685,18 +686,28 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                     <div className="flex flex-col md:flex-row gap-6 items-start">
                                         {/* Book Cover / Icon Visual */}
                                         <div className="w-full sm:w-44 md:w-48 shrink-0 flex flex-col items-center">
-                                            <div className="w-full aspect-3/4 rounded-xl bg-gradient-to-br from-purple-500/15 via-violet-500/10 to-primary/20 border-2 border-primary/20 flex flex-col items-center justify-between p-4 shadow-md relative overflow-hidden">
-
-                                                <div className="my-auto flex flex-col items-center text-center p-2">
-                                                    <BookOpen className="size-12 text-primary/80 mb-2" />
-                                                    <p className="font-[k-medium] text-xs text-foreground line-clamp-3 leading-snug">
-                                                        {book.title}
-                                                    </p>
-                                                    <p className="font-[k-light] text-[11px] text-muted-foreground mt-1 line-clamp-1">
-                                                        {book.author}
-                                                    </p>
+                                            {book.has_cover === "Y" && book.cover_path ? (
+                                                <div className="w-full aspect-3/4 rounded-xl border-2 border-primary/20 shadow-md overflow-hidden bg-muted">
+                                                    <img
+                                                        src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
+                                                        alt={book.title || "ปกหนังสือ"}
+                                                        className="w-full h-full object-cover"
+                                                    />
                                                 </div>
-                                            </div>
+                                            ) : (
+                                                <div className="w-full aspect-3/4 rounded-xl bg-gradient-to-br from-purple-500/15 via-violet-500/10 to-primary/20 border-2 border-primary/20 flex flex-col items-center justify-between p-4 shadow-md relative overflow-hidden">
+
+                                                    <div className="my-auto flex flex-col items-center text-center p-2">
+                                                        <BookOpen className="size-12 text-primary/80 mb-2" />
+                                                        <p className="font-[k-medium] text-xs text-foreground line-clamp-3 leading-snug">
+                                                            {book.title}
+                                                        </p>
+                                                        <p className="font-[k-light] text-[11px] text-muted-foreground mt-1 line-clamp-1">
+                                                            {book.author}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
 
                                         {/* Book Details Summary */}

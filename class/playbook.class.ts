@@ -1,6 +1,22 @@
 import { endpoint } from "@/config"
 import axios from "axios"
 
+export function resolveBookCoverUrl(
+    hasCover?: string | null,
+    coverPath?: string | null,
+    fallback: string = "/cover.png"
+): string {
+    const trimmed = (coverPath || "").trim()
+    if (!trimmed) return fallback
+    if (hasCover && hasCover.trim().toUpperCase() === "N") return fallback
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+        return trimmed
+    }
+    const normalizedEndpoint = endpoint.replace(/\/+$/, "")
+    const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`
+    return `${normalizedEndpoint}${normalizedPath}`
+}
+
 export class PlayBook {
     public collections = async () => {
         let data = await axios.get(`${endpoint}/collections`)
@@ -35,6 +51,14 @@ export class PlayBook {
         return data.data
     }
 
+    public getLibraryHighlights = async (limit: number = 20) => {
+        let data = await axios.get(`${endpoint}/library/highlights`, {
+            params: { limit },
+        })
+
+        return data.data
+    }
+
     public login = async (student_id: string) => {
         let data = await axios.post(`${endpoint}/login`, {
             student_id: student_id
@@ -43,7 +67,15 @@ export class PlayBook {
         return data.data
     }
 
-    public uploadImageToAI = async (file: File, sessionId: string, model?: string) => {
+    public uploadImageToAI = async (
+        file: File,
+        sessionId: string,
+        model?: string,
+        options?: {
+            coverFile?: File | null
+            barcode?: string
+        }
+    ) => {
 
         let formData = new FormData()
 
@@ -51,6 +83,12 @@ export class PlayBook {
         formData.append("sessionId", sessionId)
         if (model) {
             formData.append("model", model)
+        }
+        if (options?.coverFile) {
+            formData.append("cover", options.coverFile)
+        }
+        if (options?.barcode && options.barcode.trim()) {
+            formData.append("barcode", options.barcode.trim())
         }
 
         let data = await axios.post(`${endpoint}/askai`, formData)
@@ -60,6 +98,75 @@ export class PlayBook {
 
     public getStats = async () => {
         let data = await axios.get(`${endpoint}/stats`)
+
+        return data.data
+    }
+
+    public getDashboardOverview = async () => {
+        let token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+        let headers: any = {}
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`
+        }
+        let data = await axios.get(`${endpoint}/dashboard/overview`, { headers })
+
+        return data.data
+    }
+
+    public getDashboardMembers = async () => {
+        let token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+        let headers: any = {}
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`
+        }
+        let data = await axios.get(`${endpoint}/dashboard/members`, { headers })
+
+        return data.data
+    }
+
+    public getDashboardBooks = async () => {
+        let token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+        let headers: any = {}
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`
+        }
+        let data = await axios.get(`${endpoint}/dashboard/books`, { headers })
+
+        return data.data
+    }
+
+    public createMember = async (payload: {
+        barcode_nmbr: string
+        first_name: string
+        last_name?: string
+        classification?: number
+        home_phone?: string
+        email?: string
+        address?: string
+    }) => {
+        let token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+        let headers: any = {}
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`
+        }
+        let data = await axios.post(`${endpoint}/dashboard/members`, payload, { headers })
+
+        return data.data
+    }
+
+    public createStaff = async (payload: {
+        username: string
+        last_name: string
+        first_name?: string
+        role: number
+        pwd?: string
+    }) => {
+        let token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+        let headers: any = {}
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`
+        }
+        let data = await axios.post(`${endpoint}/dashboard/staff`, payload, { headers })
 
         return data.data
     }
@@ -128,7 +235,12 @@ export class PlayBook {
         return data.data
     }
 
-    public scanBarcodeImage = async (file: File, sessionId?: string, target?: string) => {
+    public scanBarcodeImage = async (
+        file: File,
+        sessionId?: string,
+        target?: string,
+        localOnly?: boolean
+    ) => {
         let formData = new FormData()
         formData.append("image", file)
         if (sessionId) {
@@ -136,6 +248,9 @@ export class PlayBook {
         }
         if (target) {
             formData.append("target", target)
+        }
+        if (localOnly) {
+            formData.append("localOnly", "true")
         }
         let data = await axios.post(`${endpoint}/scan-barcode`, formData)
 

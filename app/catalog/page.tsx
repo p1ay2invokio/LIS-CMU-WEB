@@ -122,7 +122,7 @@ import { socket } from '../socket'
 
 
 import { RiQrCodeFill } from "react-icons/ri";
-import { PlayBook } from "@/class/playbook.class"
+import { PlayBook, resolveBookCoverUrl } from "@/class/playbook.class"
 import { useRouter } from "next/navigation"
 
 import { jwtDecode } from 'jwt-decode'
@@ -337,6 +337,7 @@ const Catalog = () => {
     const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false)
     const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false)
     const [formData, setFormData] = React.useState(INITIAL_FORM_DATA)
+    const [pendingCoverPath, setPendingCoverPath] = React.useState<string>("")
     const [formLayout, setFormLayout] = React.useState<"grid" | "list">("grid")
     const [isModalFullscreen, setIsModalFullscreen] = React.useState<boolean>(false)
 
@@ -706,6 +707,7 @@ const Catalog = () => {
             const submissionData = {
                 ...formData,
                 barcode_nmbr: trimmedBarcode,
+                cover_path: pendingCoverPath || "",
                 lcCallItem: "",
                 lcCallClass: "",
                 summary: "",
@@ -758,6 +760,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
 
             setIsModalOpen(false)
             setFormData(getInitialFormData())
+            setPendingCoverPath("")
             setCustomTags([])
         } catch (error: any) {
             console.error(error)
@@ -781,6 +784,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
             const res = await playbook.addBookCopy(duplicateBook.bibid, {
                 userid: user?.userid,
                 barcode_nmbr: trimmedCopyBarcode,
+                ...(pendingCoverPath ? { cover_path: pendingCoverPath } : {}),
             })
 
             const nextCopyNum = res?.copy?.copyid || (duplicateBook.copyCount || 1) + 1
@@ -797,6 +801,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
             setDuplicateCopyBarcode("")
             setIsModalOpen(false)
             setFormData(getInitialFormData())
+            setPendingCoverPath("")
             await fetchAllData()
         } catch (err: any) {
             console.error("Failed to add copy from duplicate:", err)
@@ -892,6 +897,9 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
             setIsAiThinking(false)
             setAiThinkingStep(null)
 
+            const incomingCoverPath = typeof payload?.coverPath === "string" ? payload.coverPath.trim() : ""
+            const incomingBarcode = typeof payload?.barcode === "string" ? payload.barcode.trim().slice(0, 20) : ""
+
             let rawData = payload?.data !== undefined ? payload.data : payload
 
             // หาก payload.data เป็น Array (เช่น data: Array(1)) ให้ดึงตัวแรกออกมา
@@ -970,25 +978,30 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                     "700_2": coAuthor2,
                 })
 
-                setFormData((prev) => ({
-                    ...prev,
-                    isbn: isbn || prev.isbn,
+                setPendingCoverPath(incomingCoverPath)
+
+                const baseDefaults = getInitialFormData()
+                setFormData({
+                    ...baseDefaults,
+                    isbn: isbn || "",
                     lcCallItem: "",
                     lcCallClass: "",
-                    deweyCallNumber: ddc || prev.deweyCallNumber,
-                    callNumber: ddc || prev.callNumber,
-                    author: author || prev.author,
-                    title: title || prev.title,
-                    edition: edition || prev.edition,
-                    publicationPlace: pubPlace || prev.publicationPlace,
-                    publisher: publisher || prev.publisher,
-                    publicationYear: pubYear || prev.publicationYear,
-                    physicalExtent: physical || prev.physicalExtent,
-                    subject1: subject1 || prev.subject1,
-                    subject2: subject2 || prev.subject2,
-                    coAuthor1: coAuthor1 || prev.coAuthor1,
-                    coAuthor2: coAuthor2 || prev.coAuthor2,
-                }))
+                    deweyCallNumber: ddc || "",
+                    callNumber: ddc || "",
+                    author: author || "",
+                    title: title || "",
+                    edition: edition || "",
+                    publicationPlace: pubPlace || "",
+                    publisher: publisher || "",
+                    publicationYear: pubYear || "",
+                    physicalExtent: physical || "",
+                    subject1: subject1 || "",
+                    subject2: subject2 || "",
+                    coAuthor1: coAuthor1 || "",
+                    coAuthor2: coAuthor2 || "",
+                    barcode_nmbr: incomingBarcode || "",
+                    coverImage: incomingCoverPath || "",
+                })
 
                 // ตรวจสอบ Tag อื่นๆ ที่ AI อ่านเจอจากรูปภาพแต่ยังไม่มีช่อง Input มาตรฐานบนหน้าเว็บ
                 const handledKeys = new Set([
@@ -1425,6 +1438,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                             size="sm"
                                             onClick={() => {
                                                 setFormData(getInitialFormData())
+                                                setPendingCoverPath("")
                                                 setCustomTags([])
                                                 setIsModalOpen(true)
                                             }}
@@ -1937,6 +1951,73 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                     </Trace>
                                 </div>
                             )}
+
+                            {/* ส่วนแสดงตัวอย่างรูปหน้าปกหนังสือที่จะบันทึกลง Server */}
+                            <div className="rounded-xl border bg-card p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <div className="flex items-center gap-4 min-w-0 w-full sm:w-auto">
+                                    {pendingCoverPath ? (
+                                        <a
+                                            href={resolveBookCoverUrl("Y", pendingCoverPath)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-20 aspect-[3/4] rounded-lg overflow-hidden border shadow-xs shrink-0 bg-muted block group relative"
+                                            title="คลิกเพื่อเปิดดูรูปหน้าปกขนาดเต็ม"
+                                        >
+                                            <img
+                                                src={resolveBookCoverUrl("Y", pendingCoverPath)}
+                                                alt="Book cover preview"
+                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                            />
+                                        </a>
+                                    ) : (
+                                        <div className="w-20 aspect-[3/4] rounded-lg border border-dashed bg-muted/40 flex flex-col items-center justify-center text-muted-foreground shrink-0 gap-1">
+                                            <ImageOff className="size-5 opacity-60" />
+                                            <span className="text-[10px] font-[k-light]">ไม่มีปก</span>
+                                        </div>
+                                    )}
+
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-[k-medium] text-sm text-foreground flex items-center gap-1.5">
+                                                <ImageIcon className="size-4 text-primary" />
+                                                รูปหน้าปกหนังสือ (Server Cover)
+                                            </span>
+                                            {pendingCoverPath ? (
+                                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[11px] font-[k-medium]">
+                                                    has_cover = Y
+                                                </Badge>
+                                            ) : (
+                                                <Badge variant="outline" className="bg-muted text-muted-foreground text-[11px] font-[k-regular]">
+                                                    has_cover = N
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        <p className="text-xs font-[k-light] text-muted-foreground">
+                                            {pendingCoverPath
+                                                ? "รูปหน้าปกจากกล้องถูกเตรียมไว้บน Server แล้ว และจะผูกเข้ากับรายการนี้เมื่อกดบันทึก"
+                                                : "ไม่ได้แนบรูปหน้าปกมาจากกล้อง ระบบจะบันทึกสถานะ has_cover เป็น N"}
+                                        </p>
+                                        {pendingCoverPath && (
+                                            <p className="text-[11px] font-mono text-muted-foreground truncate max-w-md">
+                                                {pendingCoverPath}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {pendingCoverPath && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setPendingCoverPath("")}
+                                        className="text-xs font-[k-medium] text-destructive hover:text-destructive shrink-0 cursor-pointer"
+                                    >
+                                        <Trash2 className="size-3.5 mr-1.5" />
+                                        ไม่ใช้รูปปกนี้
+                                    </Button>
+                                )}
+                            </div>
 
                             {/* ส่วนที่ 1: ข้อมูลบรรณานุกรมทั่วไป (พับซ่อน/เปิดแสดงผลได้ และจำค่าใน localStorage) */}
                             <div className="rounded-xl border bg-card p-4 sm:p-5 space-y-4 shadow-2xs">
@@ -2618,6 +2699,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                     size="sm"
                                     onClick={() => {
                                         setFormData(getInitialFormData())
+                                        setPendingCoverPath("")
                                         setCustomTags([])
                                     }}
                                     disabled={isSubmitting}
