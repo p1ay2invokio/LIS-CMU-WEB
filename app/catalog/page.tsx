@@ -1289,7 +1289,8 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                                 toast.promise(logoutPromise, {
                                                     loading: "กำลังออกจากระบบ...",
                                                     success: (msg: string) => msg,
-                                                    error: () => "ไม่สามารถออกจากระบบได้"
+                                                    error: () => "ไม่สามารถออกจากระบบได้",
+                                                    position: "bottom-right",
                                                 })
 
 

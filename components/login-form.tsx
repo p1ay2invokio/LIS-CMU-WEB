@@ -61,7 +61,7 @@ export function LoginForm({
 
         setTimeout(() => {
 
-          toast.success("เข้าสู่ระบบสำเร็จ")
+          toast.success("เข้าสู่ระบบสำเร็จ", { position: "bottom-right" })
 
           onSuccess?.(trimmedId)
           router.replace(redirectTo)

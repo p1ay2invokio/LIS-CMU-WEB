@@ -405,7 +405,8 @@ export default function HistoryPage() {
                                                 toast.promise(logoutPromise, {
                                                     loading: "กำลังออกจากระบบ...",
                                                     success: (msg: string) => msg,
-                                                    error: () => "ไม่สามารถออกจากระบบได้"
+                                                    error: () => "ไม่สามารถออกจากระบบได้",
+                                                    position: "bottom-right",
                                                 })
                                             }}
                                             variant="destructive"

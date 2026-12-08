@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState, useCallback, useRef } from "react"
+import React, { useEffect, useState, useCallback, useRef, useMemo } from "react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
@@ -34,6 +34,9 @@ import {
     LayoutDashboard,
     Sparkles,
     Flame,
+    ArrowRight,
+    TrendingUp,
+    Layers,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -335,14 +338,14 @@ function BookCarouselSection({
         <section className="space-y-4">
             {/* Section Header */}
             <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                     <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                             <h2 className="font-[k-medium] text-lg sm:text-xl tracking-tight text-[#1d1d1f] truncate">
                                 {title}
                             </h2>
                             {!loading && books.length > 0 && (
-                                <span className="font-[k-regular] text-xs text-[#86868b] shrink-0">
+                                <span className="font-[k-regular] text-xs text-[#6e6e73] tabular-nums shrink-0">
                                     {books.length} รายการ
                                 </span>
                             )}
@@ -350,15 +353,17 @@ function BookCarouselSection({
                                 <button
                                     type="button"
                                     onClick={onActionClick}
-                                    className="font-[k-medium] text-xs text-blue-600 hover:text-blue-700 hover:underline cursor-pointer transition-colors shrink-0"
+                                    className="font-[k-medium] text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2.5 py-1 -my-1 rounded-full cursor-pointer transition-colors shrink-0"
                                 >
                                     {actionLabel}
                                 </button>
                             )}
                         </div>
-                        <p className="font-[k-light] text-xs text-[#86868b] truncate">
-                            {subtitle}
-                        </p>
+                        {subtitle && (
+                            <p className="font-[k-light] text-xs text-[#6e6e73] truncate mt-0.5">
+                                {subtitle}
+                            </p>
+                        )}
                     </div>
                 </div>
             </div>
@@ -383,10 +388,10 @@ function BookCarouselSection({
                 </div>
             ) : books.length === 0 ? (
                 <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
-                    <div className="size-11 rounded-2xl bg-black/[0.04] text-[#86868b] flex items-center justify-center mx-auto mb-2.5">
+                    <div className="size-11 rounded-2xl bg-black/[0.04] text-[#6e6e73] flex items-center justify-center mx-auto mb-2.5">
                         <BookOpen className="size-5" />
                     </div>
-                    <p className="font-[k-regular] text-sm text-[#86868b]">{emptyText}</p>
+                    <p className="font-[k-regular] text-sm text-[#6e6e73]">{emptyText}</p>
                 </div>
             ) : (
                 <div className="flex items-center gap-2 sm:gap-3">
@@ -395,7 +400,7 @@ function BookCarouselSection({
                         type="button"
                         onClick={() => scrollByAmount("left")}
                         aria-label={`เลื่อน${title}ไปทางซ้าย`}
-                        className="size-9 sm:size-10 rounded-full bg-white border border-black/[0.08] shadow-[0_4px_14px_rgba(0,0,0,0.08)] flex items-center justify-center text-[#1d1d1f] hover:bg-black/[0.03] hover:scale-105 active:scale-95 cursor-pointer transition-all shrink-0"
+                        className="size-10 sm:size-11 rounded-full bg-white border border-black/[0.08] shadow-[0_4px_14px_rgba(0,0,0,0.08)] flex items-center justify-center text-[#1d1d1f] hover:bg-black/[0.03] hover:scale-105 active:scale-95 cursor-pointer transition-all shrink-0"
                     >
                         <ChevronLeft className="size-4 sm:size-5" />
                     </button>
@@ -404,20 +409,22 @@ function BookCarouselSection({
                     <div
                         ref={trackRef}
                         onScroll={handleTrackScroll}
-                        className="flex-1 min-w-0 flex gap-3 overflow-x-auto py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="flex-1 min-w-0 flex gap-3.5 overflow-x-auto py-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     >
                         {displayBooks.map(({ book, key }) => {
                             const availableCount = (book.copies || []).filter(
                                 (c) => (c.status_cd || "").trim() === "in"
                             ).length
-                            const callNo = formatCallNumber(book)
+                            const isClone = key.startsWith("clone-")
 
                             return (
                                 <button
                                     key={key}
                                     type="button"
+                                    tabIndex={isClone ? -1 : undefined}
+                                    aria-hidden={isClone ? true : undefined}
                                     onClick={() => onSelectBook(book)}
-                                    className="w-[172px] sm:w-[188px] lg:w-[198px] shrink-0 group text-left rounded-2xl bg-white border border-black/[0.06] p-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] hover:-translate-y-1 active:scale-[0.98] transition-all duration-300 cursor-pointer flex flex-col"
+                                    className="w-[172px] sm:w-[188px] lg:w-[198px] shrink-0 group text-left rounded-2xl bg-white border border-black/[0.06] p-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] hover:-translate-y-1 active:scale-[0.98] transition-[transform,box-shadow] duration-300 ease-out cursor-pointer flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                                 >
                                     {/* Cover Image */}
                                     <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#f2f2f7] mb-2">
@@ -444,16 +451,16 @@ function BookCarouselSection({
                                             <h3 className="font-[k-medium] text-[13px] leading-snug text-[#1d1d1f] line-clamp-1 group-hover:text-blue-600 transition-colors">
                                                 {book.title || "ไม่มีชื่อเรื่อง"}
                                             </h3>
-                                            <p className="font-[k-light] text-[11px] text-[#86868b] line-clamp-1 mt-0.5">
+                                            <p className="font-[k-light] text-[11px] text-[#6e6e73] line-clamp-1 mt-0.5">
                                                 {book.author || "-"}
                                             </p>
                                         </div>
 
-                                        <div className="pt-1 border-t border-black/[0.05] flex items-center justify-between text-[10px]">
-                                            <span className="font-[k-regular] text-[#86868b] truncate max-w-[82px]">
+                                        <div className="pt-2 flex items-center justify-between text-[10px]">
+                                            <span className="font-[k-regular] text-[#6e6e73] truncate max-w-[82px]">
                                                 {book.category}
                                             </span>
-                                            <span className="inline-flex items-center gap-1 font-[k-medium] shrink-0">
+                                            <span className="inline-flex items-center gap-1 font-[k-medium] tabular-nums shrink-0">
                                                 <span
                                                     className={cn(
                                                         "size-1.5 rounded-full",
@@ -478,7 +485,7 @@ function BookCarouselSection({
                         type="button"
                         onClick={() => scrollByAmount("right")}
                         aria-label={`เลื่อน${title}ไปทางขวา`}
-                        className="size-9 sm:size-10 rounded-full bg-white border border-black/[0.08] shadow-[0_4px_14px_rgba(0,0,0,0.08)] flex items-center justify-center text-[#1d1d1f] hover:bg-black/[0.03] hover:scale-105 active:scale-95 cursor-pointer transition-all shrink-0"
+                        className="size-10 sm:size-11 rounded-full bg-white border border-black/[0.08] shadow-[0_4px_14px_rgba(0,0,0,0.08)] flex items-center justify-center text-[#1d1d1f] hover:bg-black/[0.03] hover:scale-105 active:scale-95 cursor-pointer transition-all shrink-0"
                     >
                         <ChevronRight className="size-4 sm:size-5" />
                     </button>
@@ -496,6 +503,8 @@ export default function LibraryPage() {
     const [newArrivals, setNewArrivals] = useState<BookItem[]>([])
     const [popularBooks, setPopularBooks] = useState<BookItem[]>([])
     const [highlightsLoading, setHighlightsLoading] = useState<boolean>(true)
+    const [selectedCategory, setSelectedCategory] = useState<string>("ทั้งหมด")
+    const [showAllPopular, setShowAllPopular] = useState<boolean>(false)
     const [searchQuery, setSearchQuery] = useState<string>("")
     const [debouncedSearch, setDebouncedSearch] = useState<string>("")
     const [currentPage, setCurrentPage] = useState<number>(1)
@@ -577,7 +586,7 @@ export default function LibraryPage() {
         }
         setStaffUser(null)
         setIsBorrowOpen(false)
-        toast.success("ออกจากระบบเรียบร้อยแล้ว")
+        toast.success("ออกจากระบบเรียบร้อยแล้ว", { position: "bottom-right" })
     }
 
     // Debounce search input
@@ -1044,20 +1053,62 @@ export default function LibraryPage() {
         }
     }
 
+    const getAvailableCount = (book: BookItem) =>
+        (book.copies || []).filter((c) => (c.status_cd || "").trim() === "in").length
+
+    const allOverviewBooks = useMemo(() => {
+        const map = new Map<number, BookItem>()
+        for (const b of popularBooks) map.set(b.bibid, b)
+        for (const b of newArrivals) {
+            if (!map.has(b.bibid)) map.set(b.bibid, b)
+        }
+        return Array.from(map.values())
+    }, [popularBooks, newArrivals])
+
+    const featuredBook = popularBooks[0] || newArrivals[0] || null
+    const heroMiniPicks = useMemo(() => {
+        return allOverviewBooks.filter((b) => b.bibid !== featuredBook?.bibid).slice(0, 3)
+    }, [allOverviewBooks, featuredBook])
+
+    const categoryTabs = useMemo(() => {
+        const counts = new Map<string, number>()
+        for (const book of allOverviewBooks) {
+            const cat = (book.category || "").trim()
+            if (!cat) continue
+            counts.set(cat, (counts.get(cat) || 0) + 1)
+        }
+        const sorted = Array.from(counts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 7)
+            .map(([name, count]) => ({ name, count }))
+        return [{ name: "ทั้งหมด", count: allOverviewBooks.length }, ...sorted]
+    }, [allOverviewBooks])
+
+    const filteredCategoryBooks = useMemo(() => {
+        if (selectedCategory === "ทั้งหมด") return allOverviewBooks.slice(0, 8)
+        return allOverviewBooks
+            .filter((b) => (b.category || "").trim() === selectedCategory)
+            .slice(0, 8)
+    }, [allOverviewBooks, selectedCategory])
+
+    const topPopularLead = popularBooks[0] || null
+    const topPopularRunners = popularBooks.slice(1, 5)
+    const morePopularBooks = popularBooks.slice(5)
+
     return (
         <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f] selection:bg-blue-500/15">
             <Toaster position="top-center" richColors />
 
             {/* Dynamic Island Floating Header (White Frosted Glass) */}
-            <header className="sticky top-3 z-30 flex justify-center px-4 pointer-events-none">
+            <header className="sticky top-3 pt-[env(safe-area-inset-top)] z-30 flex justify-center px-3 sm:px-4 pointer-events-none">
                 <motion.div
                     initial={{ y: -24, opacity: 0, scale: 0.96 }}
                     animate={{ y: 0, opacity: 1, scale: 1 }}
                     transition={{ type: "spring", stiffness: 320, damping: 26 }}
-                    className="pointer-events-auto flex items-center gap-2 sm:gap-2.5 px-2.5 py-2 rounded-full bg-white/75 backdrop-blur-2xl text-[#1d1d1f] shadow-[0_8px_30px_rgba(0,0,0,0.08)] border border-black/[0.08] max-w-full transition-colors"
+                    className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 px-2.5 py-1.5 rounded-full bg-white/75 backdrop-blur-2xl text-[#1d1d1f] shadow-[0_8px_30px_rgba(0,0,0,0.08)] border border-black/[0.08] max-w-[calc(100vw-1.5rem)] sm:max-w-full transition-colors"
                 >
 
-                    <div className="flex items-center gap-2 px-1 min-w-0">
+                    <div className="flex items-center gap-2 px-1 sm:px-1.5 min-w-0">
                         <h1 className="font-[k-medium] text-xs sm:text-sm tracking-tight text-[#1d1d1f] truncate">
                             โรงเรียนวัดห้วยแก้ว
                         </h1>
@@ -1066,21 +1117,21 @@ export default function LibraryPage() {
                     <div className="h-4 w-px bg-black/10 shrink-0" />
 
                     {/* Search Trigger inside Dynamic Island */}
-                    <div className="relative flex items-center">
+                    <div className="relative flex items-center min-w-0">
                         <button
                             type="button"
                             onClick={openSearchModal}
                             className={cn(
-                                "h-8 w-32 sm:w-52 pl-8 rounded-full bg-black/[0.05] hover:bg-black/[0.09] text-xs font-[k-regular] text-left outline-none ring-1 ring-transparent hover:ring-black/10 transition-all duration-200 flex items-center justify-between cursor-pointer",
-                                searchQuery ? "pr-7 text-[#1d1d1f]" : "pr-3 text-[#86868b]"
+                                "h-9 w-28 sm:w-52 pl-8 rounded-full bg-black/[0.05] hover:bg-black/[0.09] text-xs font-[k-regular] text-left outline-none ring-1 ring-transparent hover:ring-black/10 focus-visible:ring-2 focus-visible:ring-blue-600/50 transition-all duration-200 flex items-center justify-between cursor-pointer",
+                                searchQuery ? "pr-8 text-[#1d1d1f]" : "pr-3 text-[#6e6e73]"
                             )}
                         >
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[#86868b] pointer-events-none" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[#6e6e73] pointer-events-none" />
                             <span className="truncate">
                                 {searchQuery || "ค้นหาหนังสือ..."}
                             </span>
                             {!searchQuery && (
-                                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/80 border border-black/[0.08] text-[10px] font-mono text-[#86868b]">
+                                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/80 border border-black/[0.08] text-[10px] font-mono text-[#6e6e73]">
                                     ⌘K
                                 </kbd>
                             )}
@@ -1093,7 +1144,7 @@ export default function LibraryPage() {
                                     setSearchQuery("")
                                 }}
                                 aria-label="ล้างคำค้นหา"
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#86868b] hover:text-[#1d1d1f] cursor-pointer"
+                                className="absolute right-1 top-1/2 -translate-y-1/2 size-7 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] hover:bg-black/[0.06] cursor-pointer transition-colors"
                             >
                                 <X className="size-3.5" />
                             </button>
@@ -1104,38 +1155,45 @@ export default function LibraryPage() {
 
                     {/* Right Side: Staff Login or Borrow Action */}
                     {staffUser ? (
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                             {Number(staffUser.role) === 1 && (
                                 <button
                                     type="button"
                                     onClick={() => router.push("/dashboard")}
-                                    className="h-8 px-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
+                                    title="Dashboard"
+                                    aria-label="Dashboard"
+                                    className="h-9 px-2.5 sm:px-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
                                 >
                                     <LayoutDashboard className="size-3.5" />
-                                    <span>Dashboard</span>
+                                    <span className="hidden sm:inline">Dashboard</span>
                                 </button>
                             )}
                             <button
                                 type="button"
                                 onClick={handleOpenBorrowModal}
-                                className="h-8 px-3.5 rounded-full bg-[#1d1d1f] hover:bg-black/80 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
+                                title="ยืมหนังสือ"
+                                aria-label="ยืมหนังสือ"
+                                className="h-9 px-2.5 sm:px-3.5 rounded-full bg-[#1d1d1f] hover:bg-black/80 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
                             >
                                 <Barcode className="size-3.5" />
-                                <span>ยืมหนังสือ</span>
+                                <span className="hidden sm:inline">ยืมหนังสือ</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={handleOpenReturnModal}
-                                className="h-8 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
+                                title="คืนหนังสือ"
+                                aria-label="คืนหนังสือ"
+                                className="h-9 px-2.5 sm:px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
                             >
                                 <BookCheck className="size-3.5" />
-                                <span>คืนหนังสือ</span>
+                                <span className="hidden sm:inline">คืนหนังสือ</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={handleLogout}
                                 title={`ออกจากระบบ (${staffUser.first_name || staffUser.username})`}
-                                className="size-8 rounded-full bg-black/[0.05] hover:bg-red-50 text-[#86868b] hover:text-red-600 inline-flex items-center justify-center cursor-pointer transition-colors"
+                                aria-label="ออกจากระบบ"
+                                className="size-9 rounded-full bg-black/[0.05] hover:bg-red-50 text-[#86868b] hover:text-red-600 inline-flex items-center justify-center cursor-pointer transition-colors"
                             >
                                 <LogOut className="size-3.5" />
                             </button>
@@ -1144,7 +1202,7 @@ export default function LibraryPage() {
                         <button
                             type="button"
                             onClick={() => router.push("/login?redirect=/library")}
-                            className="h-8 px-3.5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] text-[#1d1d1f] text-xs font-[k-medium] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                            className="h-9 px-3 sm:px-3.5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] text-[#1d1d1f] text-xs font-[k-medium] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                         >
                             <LogIn className="size-3.5" />
                             <span>เข้าสู่ระบบ</span>
@@ -1212,7 +1270,7 @@ export default function LibraryPage() {
                                         }
                                     }}
                                     placeholder="ค้นหาชื่อหนังสือ, ผู้แต่ง, เลขเรียกหนังสือ..."
-                                    className="flex-1 bg-transparent text-base sm:text-lg font-[k-regular] text-[#1d1d1f] placeholder:text-[#86868b] outline-none"
+                                    className="flex-1 bg-transparent text-base sm:text-lg font-[k-regular] text-[#1d1d1f] placeholder:text-[#6e6e73] caret-blue-600 outline-none"
                                 />
                                 {modalSearchInput && (
                                     <button
@@ -1222,7 +1280,7 @@ export default function LibraryPage() {
                                             searchModalInputRef.current?.focus()
                                         }}
                                         aria-label="ล้างข้อความ"
-                                        className="p-1.5 rounded-full text-[#86868b] hover:text-[#1d1d1f] hover:bg-black/[0.06] cursor-pointer transition-colors mr-1.5"
+                                        className="p-1.5 rounded-full text-[#6e6e73] hover:text-[#1d1d1f] hover:bg-black/[0.06] cursor-pointer transition-colors mr-1.5"
                                     >
                                         <X className="size-4" />
                                     </button>
@@ -1230,6 +1288,7 @@ export default function LibraryPage() {
                                 <button
                                     type="button"
                                     onClick={() => setIsSearchModalOpen(false)}
+                                    aria-label="ปิดหน้าต่างค้นหา"
                                     className="px-2 py-1 rounded-lg bg-black/[0.05] hover:bg-black/[0.09] text-[11px] font-mono text-[#6e6e73] cursor-pointer transition-colors shrink-0"
                                 >
                                     ESC
@@ -1343,36 +1402,36 @@ export default function LibraryPage() {
             </AnimatePresence>
 
             {/* Main Content */}
-            <main className="max-w-6xl mx-auto px-6 sm:px-12 lg:px-16 py-6 sm:py-8 space-y-10">
+            <main className="max-w-6xl mx-auto px-6 sm:px-12 lg:px-16 pt-10 sm:pt-14 lg:pt-16 pb-36 sm:pb-32">
                 {debouncedSearch ? (
-                    <>
+                    <div className="space-y-6">
                         {/* Search Results Title Bar */}
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.35, ease: "easeOut" }}
-                            className="flex items-baseline justify-between mb-5"
+                            className="flex flex-wrap items-baseline justify-between gap-3"
                         >
-                            <div className="flex items-center gap-2.5">
-                                <h2 className="font-[k-medium] text-xl sm:text-2xl tracking-tight text-[#1d1d1f]">
+                            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                                <h2 className="font-[k-medium] text-xl sm:text-2xl tracking-tight text-[#1d1d1f] truncate max-w-full">
                                     ผลการค้นหา &ldquo;{debouncedSearch}&rdquo;
                                 </h2>
                                 <button
                                     type="button"
                                     onClick={() => setSearchQuery("")}
-                                    className="px-2.5 py-0.5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] text-xs font-[k-regular] text-[#515154] cursor-pointer"
+                                    className="px-3 py-1 rounded-full bg-black/[0.06] hover:bg-black/[0.1] text-xs font-[k-regular] text-[#515154] cursor-pointer shrink-0 transition-colors"
                                 >
                                     ล้างคำค้นหา
                                 </button>
                             </div>
-                            <span className="font-[k-regular] text-xs sm:text-sm text-[#86868b]">
+                            <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73] tabular-nums shrink-0">
                                 {totalBooks.toLocaleString()} รายการ
                             </span>
                         </motion.div>
 
-                        {/* Search Grid: 4 Columns */}
+                        {/* Search Grid: Responsive 1 -> 2 -> 3 -> 4 Columns */}
                         {loading ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                                 {Array.from({ length: 8 }).map((_, i) => (
                                     <div
                                         key={i}
@@ -1402,7 +1461,7 @@ export default function LibraryPage() {
                                 </p>
                             </motion.div>
                         ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                                 {books.map((book, idx) => {
                                     const availableCount = (book.copies || []).filter((c) => (c.status_cd || "").trim() === "in").length
                                     const callNo = formatCallNumber(book)
@@ -1421,7 +1480,7 @@ export default function LibraryPage() {
                                             whileHover={{ y: -4 }}
                                             whileTap={{ scale: 0.98 }}
                                             onClick={() => handleOpenBook(book)}
-                                            className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] transition-shadow duration-300 cursor-pointer flex flex-col"
+                                            className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] transition-shadow duration-300 cursor-pointer flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                                         >
                                             <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#f2f2f7] mb-2.5">
                                                 <img
@@ -1445,16 +1504,16 @@ export default function LibraryPage() {
                                                     <h3 className="font-[k-medium] text-sm leading-snug text-[#1d1d1f] line-clamp-1 group-hover:text-blue-600 transition-colors">
                                                         {book.title || "ไม่มีชื่อเรื่อง"}
                                                     </h3>
-                                                    <p className="font-[k-light] text-xs text-[#86868b] line-clamp-1 mt-0.5">
+                                                    <p className="font-[k-light] text-xs text-[#6e6e73] line-clamp-1 mt-0.5">
                                                         {book.author || "-"}
                                                     </p>
                                                 </div>
 
-                                                <div className="pt-1.5 border-t border-black/[0.05] flex items-center justify-between text-[11px]">
-                                                    <span className="font-[k-regular] text-[#86868b] truncate max-w-[110px]">
+                                                <div className="pt-2 flex items-center justify-between text-[11px]">
+                                                    <span className="font-[k-regular] text-[#6e6e73] truncate max-w-[110px]">
                                                         {book.category}
                                                     </span>
-                                                    <span className="inline-flex items-center gap-1.5 font-[k-medium] shrink-0">
+                                                    <span className="inline-flex items-center gap-1.5 font-[k-medium] tabular-nums shrink-0">
                                                         <span
                                                             className={cn(
                                                                 "size-1.5 rounded-full",
@@ -1477,37 +1536,417 @@ export default function LibraryPage() {
 
                         {/* Pagination */}
                         {totalPages > 1 && (
-                            <div className="mt-10 flex items-center justify-center gap-2">
+                            <div className="pt-2 flex items-center justify-center gap-2">
                                 <button
                                     type="button"
                                     disabled={currentPage <= 1}
                                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                                    className="h-9 px-3.5 rounded-full bg-white border border-black/[0.08] text-xs font-[k-medium] flex items-center gap-1 hover:bg-black/[0.03] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+                                    className="h-10 px-4 rounded-full bg-white border border-black/[0.08] text-xs font-[k-medium] flex items-center gap-1 hover:bg-black/[0.03] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
                                 >
                                     <ChevronLeft className="size-4" />
                                     <span>ก่อนหน้า</span>
                                 </button>
-                                <span className="px-3 text-xs font-mono text-[#86868b]">
+                                <span className="px-3 text-xs font-mono tabular-nums text-[#6e6e73]">
                                     {currentPage} / {totalPages}
                                 </span>
                                 <button
                                     type="button"
                                     disabled={currentPage >= totalPages}
                                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                                    className="h-9 px-3.5 rounded-full bg-white border border-black/[0.08] text-xs font-[k-medium] flex items-center gap-1 hover:bg-black/[0.03] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+                                    className="h-10 px-4 rounded-full bg-white border border-black/[0.08] text-xs font-[k-medium] flex items-center gap-1 hover:bg-black/[0.03] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
                                 >
                                     <span>ถัดไป</span>
                                     <ChevronRight className="size-4" />
                                 </button>
                             </div>
                         )}
-                    </>
+                    </div>
                 ) : (
-                    <>
-                        {/* Carousel 1: หนังสือเข้าใหม่ 20 รายการล่าสุด */}
+                    <div className="space-y-14 sm:space-y-16">
+                        {/* 1. Promotional Hero Showcase (Asymmetric 2-Column Bento) */}
+                        <section aria-label="ภาพรวมห้องสมุด">
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                                {/* Left: Editorial Intro & Primary Actions */}
+                                <div className="lg:col-span-7 space-y-6">
+                                    <div className="space-y-3">
+                                        <h2 className="font-[k-medium] text-3xl sm:text-4xl lg:text-[2.65rem] leading-[1.15] tracking-tight text-[#1d1d1f] text-balance">
+                                            เปิดโลกการอ่าน ค้นพบหนังสือที่ใช่สำหรับคุณ
+                                        </h2>
+                                        <p className="font-[k-light] text-sm sm:text-base text-[#515154] max-w-xl leading-relaxed">
+                                            สำรวจหนังสือเข้าใหม่ หนังสือยอดนิยม และคลังความรู้หลากหลายหมวดหมู่จากห้องสมุดโรงเรียนวัดห้วยแก้ว พร้อมเช็กสถานะเล่มว่างได้ทันที
+                                        </p>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => router.push("/curriculum")}
+                                            className="h-11 px-5 rounded-full bg-[#1d1d1f] hover:bg-black/85 text-white text-xs sm:text-sm font-[k-medium] inline-flex items-center gap-2 shadow-[0_6px_20px_rgba(0,0,0,0.12)] cursor-pointer transition-all active:scale-95"
+                                        >
+                                            <span>สำรวจหนังสือทั้งหมด</span>
+                                            <ArrowRight className="size-4" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={openSearchModal}
+                                            className="h-11 px-5 rounded-full bg-white hover:bg-black/[0.03] text-[#1d1d1f] border border-black/[0.08] text-xs sm:text-sm font-[k-medium] inline-flex items-center gap-2 shadow-2xs cursor-pointer transition-all active:scale-95"
+                                        >
+                                            <Search className="size-4 text-[#6e6e73]" />
+                                            <span>ค้นหาหนังสือ</span>
+                                        </button>
+                                    </div>
+
+                                    {/* Quick Category Jump Pills */}
+                                    {categoryTabs.length > 1 && (
+                                        <div className="pt-1 flex flex-wrap items-center gap-2">
+                                            <span className="text-xs font-[k-regular] text-[#6e6e73] mr-1">
+                                                หมวดหมู่แนะนำ:
+                                            </span>
+                                            {categoryTabs.slice(1, 5).map((cat) => (
+                                                <button
+                                                    key={cat.name}
+                                                    type="button"
+                                                    onClick={() => setSearchQuery(cat.name)}
+                                                    className="px-3 py-1 rounded-full bg-white/90 hover:bg-white border border-black/[0.06] text-xs font-[k-regular] text-[#515154] hover:text-blue-600 cursor-pointer transition-colors"
+                                                >
+                                                    {cat.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Right: Featured Spotlight Book */}
+                                <div className="lg:col-span-5">
+                                    {highlightsLoading ? (
+                                        <div className="rounded-3xl bg-white border border-black/[0.06] p-5 sm:p-6 shadow-[0_12px_36px_rgba(0,0,0,0.05)] animate-pulse space-y-5">
+                                            <div className="flex gap-4 sm:gap-5">
+                                                <div className="w-28 sm:w-32 aspect-[4/5] rounded-2xl bg-black/[0.06] shrink-0" />
+                                                <div className="flex-1 space-y-2.5 py-1">
+                                                    <div className="h-4 bg-black/[0.07] rounded w-4/5" />
+                                                    <div className="h-3 bg-black/[0.05] rounded w-1/2" />
+                                                    <div className="h-3 bg-black/[0.04] rounded w-2/3 mt-4" />
+                                                </div>
+                                            </div>
+                                            <div className="pt-4 border-t border-black/[0.06] grid grid-cols-3 gap-2.5">
+                                                {Array.from({ length: 3 }).map((_, i) => (
+                                                    <div key={i} className="h-14 rounded-xl bg-black/[0.04]" />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ) : featuredBook ? (
+                                        <div className="rounded-3xl bg-white border border-black/[0.06] p-5 sm:p-6 shadow-[0_12px_36px_rgba(0,0,0,0.06)] space-y-5">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenBook(featuredBook)}
+                                                className="w-full text-left group flex gap-4 sm:gap-5 items-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 rounded-2xl"
+                                            >
+                                                <div className="w-28 sm:w-32 aspect-[4/5] rounded-2xl overflow-hidden bg-[#f2f2f7] shrink-0 shadow-[0_8px_22px_rgba(0,0,0,0.12)] border border-black/[0.06]">
+                                                    <img
+                                                        src={resolveBookCoverUrl(featuredBook.has_cover, featuredBook.cover_path)}
+                                                        onError={(e) => {
+                                                            e.currentTarget.onerror = null
+                                                            e.currentTarget.src = "/cover.png"
+                                                        }}
+                                                        alt={featuredBook.title || "หนังสือแนะนำ"}
+                                                        className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+                                                    />
+                                                </div>
+                                                <div className="flex-1 min-w-0 py-0.5 space-y-2">
+                                                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-[k-medium]">
+                                                        <Sparkles className="size-3" />
+                                                        <span>หนังสือแนะนำประจำวัน</span>
+                                                    </div>
+                                                    <h3 className="font-[k-medium] text-base sm:text-lg leading-snug text-[#1d1d1f] line-clamp-2 group-hover:text-blue-600 transition-colors">
+                                                        {featuredBook.title || "ไม่มีชื่อเรื่อง"}
+                                                    </h3>
+                                                    <p className="font-[k-light] text-xs sm:text-sm text-[#6e6e73] truncate">
+                                                        {featuredBook.author || "-"}
+                                                    </p>
+                                                    <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                                                        <span className="px-2 py-0.5 rounded-full bg-[#f5f5f7] text-[#515154] font-[k-regular] truncate max-w-[140px]">
+                                                            {featuredBook.category}
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-1 font-[k-medium] tabular-nums">
+                                                            <span
+                                                                className={cn(
+                                                                    "size-1.5 rounded-full",
+                                                                    getAvailableCount(featuredBook) > 0 ? "bg-emerald-500" : "bg-amber-500"
+                                                                )}
+                                                            />
+                                                            <span className={getAvailableCount(featuredBook) > 0 ? "text-emerald-700" : "text-amber-700"}>
+                                                                {getAvailableCount(featuredBook) > 0
+                                                                    ? `ว่าง ${getAvailableCount(featuredBook)}/${featuredBook.copyCount}`
+                                                                    : "ถูกยืมทั้งหมด"}
+                                                            </span>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </button>
+
+                                            {heroMiniPicks.length > 0 && (
+                                                <div className="pt-4 border-t border-black/[0.06] grid grid-cols-3 gap-2.5">
+                                                    {heroMiniPicks.map((mini) => (
+                                                        <button
+                                                            key={mini.bibid}
+                                                            type="button"
+                                                            onClick={() => handleOpenBook(mini)}
+                                                            className="group flex items-center gap-2 p-1.5 rounded-xl hover:bg-[#f5f5f7] text-left transition-colors cursor-pointer min-w-0"
+                                                        >
+                                                            <div className="w-9 h-12 rounded-lg overflow-hidden bg-[#f2f2f7] shrink-0 border border-black/[0.05]">
+                                                                <img
+                                                                    src={resolveBookCoverUrl(mini.has_cover, mini.cover_path)}
+                                                                    onError={(e) => {
+                                                                        e.currentTarget.onerror = null
+                                                                        e.currentTarget.src = "/cover.png"
+                                                                    }}
+                                                                    alt={mini.title || "ปกหนังสือ"}
+                                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                                />
+                                                            </div>
+                                                            <div className="min-w-0">
+                                                                <p className="font-[k-medium] text-[11px] text-[#1d1d1f] line-clamp-2 leading-tight group-hover:text-blue-600 transition-colors">
+                                                                    {mini.title}
+                                                                </p>
+                                                            </div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
+                                            <BookOpen className="size-6 text-[#6e6e73] mx-auto mb-2" />
+                                            <p className="font-[k-regular] text-sm text-[#6e6e73]">
+                                                ยังไม่มีรายการหนังสือแนะนำในขณะนี้
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 2. Popular Books Ranked Showcase (Asymmetric Bento: #1 Lead + #2-#5 Compact Grid) */}
+                        <section className="space-y-4">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 min-w-0">
+                                    <h2 className="font-[k-medium] text-lg sm:text-xl tracking-tight text-[#1d1d1f] inline-flex items-center gap-2">
+                                        <TrendingUp className="size-5 text-amber-500 shrink-0" />
+                                        <span>หนังสือยอดนิยม</span>
+                                    </h2>
+                                    {!highlightsLoading && popularBooks.length > 0 && (
+                                        <span className="font-[k-regular] text-xs text-[#6e6e73] tabular-nums">
+                                            {popularBooks.length} อันดับ
+                                        </span>
+                                    )}
+                                </div>
+                                {morePopularBooks.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAllPopular((prev) => !prev)}
+                                        className="font-[k-medium] text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-full cursor-pointer transition-colors shrink-0"
+                                    >
+                                        {showAllPopular ? "ซ่อนอันดับ 6–20" : `ดูอันดับ 6–${popularBooks.length}`}
+                                    </button>
+                                )}
+                            </div>
+
+                            {highlightsLoading ? (
+                                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                                    <div className="lg:col-span-5 rounded-3xl bg-white p-5 border border-black/[0.05] animate-pulse flex gap-4">
+                                        <div className="w-28 aspect-[4/5] rounded-2xl bg-black/[0.06] shrink-0" />
+                                        <div className="flex-1 space-y-2.5 py-2">
+                                            <div className="h-4 bg-black/[0.06] rounded w-3/4" />
+                                            <div className="h-3 bg-black/[0.04] rounded w-1/2" />
+                                        </div>
+                                    </div>
+                                    <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                        {Array.from({ length: 4 }).map((_, i) => (
+                                            <div key={i} className="rounded-2xl bg-white p-3.5 border border-black/[0.05] animate-pulse flex gap-3">
+                                                <div className="w-16 aspect-[4/5] rounded-xl bg-black/[0.06] shrink-0" />
+                                                <div className="flex-1 space-y-2 py-1">
+                                                    <div className="h-3.5 bg-black/[0.06] rounded w-4/5" />
+                                                    <div className="h-2.5 bg-black/[0.04] rounded w-1/2" />
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : !topPopularLead ? (
+                                <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
+                                    <div className="size-11 rounded-2xl bg-black/[0.04] text-[#6e6e73] flex items-center justify-center mx-auto mb-2.5">
+                                        <BookOpen className="size-5" />
+                                    </div>
+                                    <p className="font-[k-regular] text-sm text-[#6e6e73]">
+                                        ยังไม่มีประวัติการยืมหนังสือในขณะนี้
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                                        {/* #1 Lead Card */}
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenBook(topPopularLead)}
+                                            className="lg:col-span-5 group text-left rounded-3xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer flex gap-4 sm:gap-5 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                                        >
+                                            <div className="relative w-28 sm:w-32 aspect-[4/5] rounded-2xl overflow-hidden bg-[#f2f2f7] shrink-0 shadow-[0_6px_18px_rgba(0,0,0,0.1)]">
+                                                <img
+                                                    src={resolveBookCoverUrl(topPopularLead.has_cover, topPopularLead.cover_path)}
+                                                    onError={(e) => {
+                                                        e.currentTarget.onerror = null
+                                                        e.currentTarget.src = "/cover.png"
+                                                    }}
+                                                    alt={topPopularLead.title || "ปกหนังสือ"}
+                                                    className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+                                                />
+                                                <span className="absolute top-2 left-2 size-7 rounded-full bg-[#1d1d1f] text-white text-xs font-[k-medium] tabular-nums flex items-center justify-center shadow-sm">
+                                                    1
+                                                </span>
+                                            </div>
+                                            <div className="flex-1 min-w-0 space-y-2">
+                                                {typeof topPopularLead.borrowCount === "number" && topPopularLead.borrowCount > 0 && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-[k-medium] tabular-nums">
+                                                        <Flame className="size-3" />
+                                                        <span>ยืมแล้ว {topPopularLead.borrowCount} ครั้ง</span>
+                                                    </span>
+                                                )}
+                                                <h3 className="font-[k-medium] text-base sm:text-lg leading-snug text-[#1d1d1f] line-clamp-2 group-hover:text-blue-600 transition-colors">
+                                                    {topPopularLead.title || "ไม่มีชื่อเรื่อง"}
+                                                </h3>
+                                                <p className="font-[k-light] text-xs sm:text-sm text-[#6e6e73] truncate">
+                                                    {topPopularLead.author || "-"}
+                                                </p>
+                                                <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                                                    <span className="text-[#6e6e73] truncate max-w-[120px]">
+                                                        {topPopularLead.category}
+                                                    </span>
+                                                    <span className="inline-flex items-center gap-1 font-[k-medium] tabular-nums">
+                                                        <span
+                                                            className={cn(
+                                                                "size-1.5 rounded-full",
+                                                                getAvailableCount(topPopularLead) > 0 ? "bg-emerald-500" : "bg-amber-500"
+                                                            )}
+                                                        />
+                                                        <span className={getAvailableCount(topPopularLead) > 0 ? "text-emerald-700" : "text-amber-700"}>
+                                                            {getAvailableCount(topPopularLead) > 0
+                                                                ? `ว่าง ${getAvailableCount(topPopularLead)}/${topPopularLead.copyCount}`
+                                                                : "ถูกยืมทั้งหมด"}
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </button>
+
+                                        {/* #2–#5 Compact 2x2 Grid */}
+                                        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                            {topPopularRunners.map((book, idx) => {
+                                                const avail = getAvailableCount(book)
+                                                return (
+                                                    <button
+                                                        key={book.bibid}
+                                                        type="button"
+                                                        onClick={() => handleOpenBook(book)}
+                                                        className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_12px_26px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer flex items-center gap-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                                                    >
+                                                        <div className="relative w-16 aspect-[4/5] rounded-xl overflow-hidden bg-[#f2f2f7] shrink-0 border border-black/[0.05]">
+                                                            <img
+                                                                src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
+                                                                onError={(e) => {
+                                                                    e.currentTarget.onerror = null
+                                                                    e.currentTarget.src = "/cover.png"
+                                                                }}
+                                                                alt={book.title || "ปกหนังสือ"}
+                                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                            />
+                                                            <span className="absolute top-1 left-1 size-5 rounded-full bg-white/95 text-[#1d1d1f] text-[10px] font-[k-medium] tabular-nums flex items-center justify-center shadow-xs">
+                                                                {idx + 2}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex-1 min-w-0 space-y-1">
+                                                            <h3 className="font-[k-medium] text-sm leading-snug text-[#1d1d1f] line-clamp-1 group-hover:text-blue-600 transition-colors">
+                                                                {book.title || "ไม่มีชื่อเรื่อง"}
+                                                            </h3>
+                                                            <p className="font-[k-light] text-xs text-[#6e6e73] truncate">
+                                                                {book.author || "-"}
+                                                            </p>
+                                                            <div className="pt-1 flex items-center justify-between gap-2 text-[10px]">
+                                                                {typeof book.borrowCount === "number" && book.borrowCount > 0 ? (
+                                                                    <span className="inline-flex items-center gap-0.5 text-amber-700 font-[k-medium] tabular-nums">
+                                                                        <Flame className="size-2.5" />
+                                                                        <span>{book.borrowCount} ครั้ง</span>
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="text-[#6e6e73] truncate">{book.category}</span>
+                                                                )}
+                                                                <span className={cn("font-[k-medium] tabular-nums shrink-0", avail > 0 ? "text-emerald-700" : "text-amber-700")}>
+                                                                    {avail > 0 ? `ว่าง ${avail}/${book.copyCount}` : "ถูกยืม"}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </button>
+                                                )
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* Optional Expanded Ranks 6-20 */}
+                                    {showAllPopular && morePopularBooks.length > 0 && (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                                            {morePopularBooks.map((book, idx) => {
+                                                const avail = getAvailableCount(book)
+                                                return (
+                                                    <button
+                                                        key={book.bibid}
+                                                        type="button"
+                                                        onClick={() => handleOpenBook(book)}
+                                                        className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3 hover:shadow-[0_10px_24px_rgba(0,0,0,0.06)] transition-all cursor-pointer flex items-center gap-3"
+                                                    >
+                                                        <span className="w-6 text-center font-[k-medium] text-xs text-[#6e6e73] tabular-nums shrink-0">
+                                                            {idx + 6}
+                                                        </span>
+                                                        <div className="w-11 h-14 rounded-lg overflow-hidden bg-[#f2f2f7] shrink-0 border border-black/[0.05]">
+                                                            <img
+                                                                src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
+                                                                onError={(e) => {
+                                                                    e.currentTarget.onerror = null
+                                                                    e.currentTarget.src = "/cover.png"
+                                                                }}
+                                                                alt={book.title || "ปกหนังสือ"}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <h4 className="font-[k-medium] text-xs sm:text-sm text-[#1d1d1f] truncate group-hover:text-blue-600 transition-colors">
+                                                                {book.title || "ไม่มีชื่อเรื่อง"}
+                                                            </h4>
+                                                            <p className="font-[k-light] text-[11px] text-[#6e6e73] truncate">
+                                                                {book.author || "-"}
+                                                            </p>
+                                                            <div className="flex items-center gap-2 mt-0.5 text-[10px]">
+                                                                {typeof book.borrowCount === "number" && book.borrowCount > 0 && (
+                                                                    <span className="text-amber-700 font-[k-medium] tabular-nums">
+                                                                        {book.borrowCount} ครั้ง
+                                                                    </span>
+                                                                )}
+                                                                <span className={avail > 0 ? "text-emerald-700" : "text-amber-700"}>
+                                                                    {avail > 0 ? `ว่าง ${avail}` : "ถูกยืม"}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </button>
+                                                )
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </section>
+
+                        {/* 3. New Arrivals (Single Purposeful Horizontal Carousel) */}
                         <BookCarouselSection
                             title="หนังสือเข้าใหม่"
-                            subtitle=""
+                            subtitle="อัปเดตหนังสือใหม่ล่าสุดที่พร้อมให้บริการในห้องสมุด"
                             icon={<Sparkles className="size-4.5 text-blue-600" />}
                             books={newArrivals}
                             loading={highlightsLoading}
@@ -1517,18 +1956,145 @@ export default function LibraryPage() {
                             onSelectBook={handleOpenBook}
                         />
 
-                        {/* Carousel 2: หนังสือยอดนิยม 20 รายการจาก biblio_status_hist */}
-                        <BookCarouselSection
-                            title="หนังสือยอดนิยม"
-                            subtitle=""
-                            icon={<Flame className="size-4.5 text-amber-500" />}
-                            books={popularBooks}
-                            loading={highlightsLoading}
-                            emptyText="ยังไม่มีประวัติการยืมหนังสือในขณะนี้"
-                            showBorrowCount
-                            onSelectBook={handleOpenBook}
-                        />
-                    </>
+                        {/* 4. Category Overview Explorer (Filter Pills + 4-Column Book Grid) */}
+                        <section className="space-y-5">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                                    <h2 className="font-[k-medium] text-lg sm:text-xl tracking-tight text-[#1d1d1f] inline-flex items-center gap-2">
+                                        <Layers className="size-5 text-blue-600 shrink-0" />
+                                        <span>สำรวจตามหมวดหมู่</span>
+                                    </h2>
+                                    <span className="font-[k-regular] text-xs text-[#6e6e73]">
+                                        เลือกดูหนังสือตามหมวดหมู่ที่สนใจ
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => router.push("/curriculum")}
+                                    className="font-[k-medium] text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-full inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                    <span>ดูหมวดหมู่ทั้งหมด</span>
+                                    <ArrowRight className="size-3.5" />
+                                </button>
+                            </div>
+
+                            {/* Category Filter Tabs */}
+                            {categoryTabs.length > 1 && (
+                                <div className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                                    {categoryTabs.map((tab) => {
+                                        const isActive = selectedCategory === tab.name
+                                        return (
+                                            <button
+                                                key={tab.name}
+                                                type="button"
+                                                onClick={() => setSelectedCategory(tab.name)}
+                                                className={cn(
+                                                    "px-3.5 py-1.5 rounded-full text-xs font-[k-medium] whitespace-nowrap cursor-pointer transition-all shrink-0 inline-flex items-center gap-1.5",
+                                                    isActive
+                                                        ? "bg-[#1d1d1f] text-white shadow-xs"
+                                                        : "bg-white text-[#515154] border border-black/[0.07] hover:bg-black/[0.03]"
+                                                )}
+                                            >
+                                                <span>{tab.name}</span>
+                                                <span
+                                                    className={cn(
+                                                        "text-[10px] tabular-nums",
+                                                        isActive ? "text-white/75" : "text-[#6e6e73]"
+                                                    )}
+                                                >
+                                                    {tab.count}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            )}
+
+                            {/* 4-Column Responsive Grid */}
+                            {highlightsLoading ? (
+                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                                    {Array.from({ length: 4 }).map((_, i) => (
+                                        <div
+                                            key={i}
+                                            className="rounded-2xl bg-white p-3 border border-black/[0.04] animate-pulse space-y-2.5"
+                                        >
+                                            <div className="aspect-[4/5] rounded-xl bg-black/[0.05]" />
+                                            <div className="h-3.5 bg-black/[0.06] rounded w-3/4" />
+                                            <div className="h-3 bg-black/[0.04] rounded w-1/2" />
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : filteredCategoryBooks.length === 0 ? (
+                                <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
+                                    <BookOpen className="size-6 text-[#6e6e73] mx-auto mb-2" />
+                                    <p className="font-[k-regular] text-sm text-[#6e6e73]">
+                                        ไม่พบหนังสือในหมวดหมู่นี้
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                                    {filteredCategoryBooks.map((book) => {
+                                        const avail = getAvailableCount(book)
+                                        const callNo = formatCallNumber(book)
+
+                                        return (
+                                            <button
+                                                key={book.bibid}
+                                                type="button"
+                                                onClick={() => handleOpenBook(book)}
+                                                className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] hover:-translate-y-1 active:scale-[0.98] transition-[transform,box-shadow] duration-300 ease-out cursor-pointer flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                                            >
+                                                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#f2f2f7] mb-2.5">
+                                                    <img
+                                                        src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
+                                                        onError={(e) => {
+                                                            e.currentTarget.onerror = null
+                                                            e.currentTarget.src = "/cover.png"
+                                                        }}
+                                                        alt={book.title || "ปกหนังสือ"}
+                                                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
+                                                    />
+                                                    {callNo !== "-" && (
+                                                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-mono font-medium text-[#1d1d1f] shadow-xs">
+                                                            {callNo}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex-1 flex flex-col justify-between gap-1.5 px-0.5">
+                                                    <div>
+                                                        <h3 className="font-[k-medium] text-sm leading-snug text-[#1d1d1f] line-clamp-1 group-hover:text-blue-600 transition-colors">
+                                                            {book.title || "ไม่มีชื่อเรื่อง"}
+                                                        </h3>
+                                                        <p className="font-[k-light] text-xs text-[#6e6e73] line-clamp-1 mt-0.5">
+                                                            {book.author || "-"}
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="pt-2 flex items-center justify-between text-[11px]">
+                                                        <span className="font-[k-regular] text-[#6e6e73] truncate max-w-[100px]">
+                                                            {book.category}
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-1.5 font-[k-medium] tabular-nums shrink-0">
+                                                            <span
+                                                                className={cn(
+                                                                    "size-1.5 rounded-full",
+                                                                    avail > 0 ? "bg-emerald-500" : "bg-amber-500"
+                                                                )}
+                                                            />
+                                                            <span className={avail > 0 ? "text-emerald-700" : "text-amber-700"}>
+                                                                {avail > 0 ? `ว่าง ${avail}/${book.copyCount}` : "ถูกยืมทั้งหมด"}
+                                                            </span>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            )}
+                        </section>
+                    </div>
                 )}
             </main>
 
@@ -1592,6 +2158,17 @@ export default function LibraryPage() {
                                                     : "bg-amber-50 text-amber-700"
                                             )}
                                         >
+                                            <span
+                                                className={cn(
+                                                    "size-1.5 rounded-full",
+                                                    detailAvailableCount > 0 ? "bg-emerald-500" : "bg-amber-500"
+                                                )}
+                                            />
+                                            <span>
+                                                {detailAvailableCount > 0
+                                                    ? `พร้อมยืม ${detailAvailableCount}/${activeDetail.copyCount} เล่ม`
+                                                    : "ถูกยืมทั้งหมด"}
+                                            </span>
                                         </span>
                                     </div>
                                 </div>
@@ -1710,7 +2287,7 @@ export default function LibraryPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Borrow Modal (Hardware Barcode Scanner Workflow) */}
+            {/* Borrow Modal (Minimal Scanner Workflow) */}
             <Dialog
                 open={isBorrowOpen}
                 onOpenChange={(open) => {
@@ -1724,87 +2301,44 @@ export default function LibraryPage() {
                 <DialogContent
                     initialFocus={memberInputRef}
                     onKeyDown={handleBorrowModalKeyDown}
-                    className="sm:max-w-xl max-h-[88vh] overflow-y-auto rounded-3xl bg-white text-[#1d1d1f] border border-black/[0.08] p-0 shadow-2xl"
+                    className="sm:max-w-md max-h-[88vh] overflow-y-auto rounded-3xl bg-white text-[#1d1d1f] border border-black/[0.08] p-6 shadow-2xl"
                 >
-                    <div className="p-6 sm:p-7 space-y-5">
-                        {/* Header */}
-                        <div className="flex items-start justify-between gap-4 pr-6">
-                            <div>
-                                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[11px] font-[k-medium] text-blue-700 mb-2">
-                                    <Barcode className="size-3.5" />
-                                    <span>ระบบยืมหนังสือด้วยเครื่องสแกนบาร์โค้ด</span>
-                                </div>
-                                <DialogTitle className="font-[k-medium] text-xl text-[#1d1d1f]">
-                                    {borrowMember ? "สแกนบาร์โค้ดหนังสือเพื่อยืม" : "สแกนบัตรสมาชิกผู้ยืม"}
-                                </DialogTitle>
-                                <p className="font-[k-light] text-xs text-[#86868b] mt-0.5">
-                                    {borrowMember
-                                        ? "ยิงบาร์โค้ดหนังสือได้ต่อเนื่องหลายเล่ม เมื่อครบแล้วกดปุ่มเสร็จสิ้น"
-                                        : "ขั้นตอนที่ 1: ใช้เครื่องยิงบาร์โค้ดยิงรหัสสมาชิก (member.barcode_nmbr)"}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Step Indicator */}
-                        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#f5f5f7] p-1.5 text-xs">
-                            <div
-                                className={cn(
-                                    "flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-[k-medium] transition-all",
-                                    !borrowMember
-                                        ? "bg-white text-[#1d1d1f] shadow-2xs"
-                                        : "text-emerald-700"
-                                )}
-                            >
-                                {borrowMember ? (
-                                    <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
-                                ) : (
-                                    <span className="size-4 rounded-full bg-[#1d1d1f] text-white text-[10px] inline-flex items-center justify-center shrink-0">
-                                        1
-                                    </span>
-                                )}
-                                <span className="truncate">1. ยิงบาร์โค้ดผู้ยืม</span>
-                            </div>
-                            <div
-                                className={cn(
-                                    "flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl font-[k-medium] transition-all",
-                                    borrowMember
-                                        ? "bg-white text-[#1d1d1f] shadow-2xs"
-                                        : "text-[#86868b]"
-                                )}
-                            >
+                    <div className="space-y-5">
+                        {/* Minimal Header + Step Pill */}
+                        <div className="flex items-center justify-between gap-3 pr-7">
+                            <DialogTitle className="font-[k-medium] text-lg text-[#1d1d1f]">
+                                ยืมหนังสือ
+                            </DialogTitle>
+                            <div className="inline-flex items-center gap-1 rounded-full bg-[#f5f5f7] p-1 text-[11px] font-[k-medium]">
                                 <span
                                     className={cn(
-                                        "size-4 rounded-full text-[10px] inline-flex items-center justify-center shrink-0",
-                                        borrowMember
-                                            ? "bg-[#1d1d1f] text-white"
-                                            : "bg-black/10 text-[#86868b]"
+                                        "px-2.5 py-0.5 rounded-full transition-colors",
+                                        !borrowMember
+                                            ? "bg-white text-[#1d1d1f] shadow-2xs"
+                                            : "text-emerald-700"
                                     )}
                                 >
-                                    2
+                                    1. สมาชิก
                                 </span>
-                                <span className="truncate">2. ยิงบาร์โค้ดหนังสือ</span>
+                                <span
+                                    className={cn(
+                                        "px-2.5 py-0.5 rounded-full transition-colors",
+                                        borrowMember
+                                            ? "bg-white text-[#1d1d1f] shadow-2xs"
+                                            : "text-[#6e6e73]"
+                                    )}
+                                >
+                                    2. หนังสือ
+                                </span>
                             </div>
                         </div>
 
                         {/* STEP 1: Scan Member Barcode */}
                         {!borrowMember ? (
                             <form onSubmit={handleMemberScanSubmit} className="space-y-3">
-                                <div className="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-5 space-y-3">
-                                    <div className="flex items-center justify-between text-xs">
-                                        <label
-                                            htmlFor="member-barcode-scanner"
-                                            className="font-[k-medium] text-[#1d1d1f] inline-flex items-center gap-1.5"
-                                        >
-                                            <Barcode className="size-4 text-blue-600" />
-                                            บาร์โค้ดสมาชิก (barcode_nmbr)
-                                        </label>
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-[k-regular] text-emerald-700">
-                                            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                            พร้อมรับสัญญาณเครื่องสแกน
-                                        </span>
-                                    </div>
-
-                                    <div className="flex gap-2">
+                                <div className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Barcode className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#6e6e73] pointer-events-none" />
                                         <input
                                             ref={memberInputRef}
                                             id="member-barcode-scanner"
@@ -1817,103 +2351,59 @@ export default function LibraryPage() {
                                             readOnly={memberLoading}
                                             autoComplete="off"
                                             autoFocus
-                                            placeholder="ยิงบาร์โค้ดสมาชิกที่นี่..."
-                                            className="flex-1 h-11 px-4 rounded-xl bg-white border border-black/15 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 font-mono text-sm text-[#1d1d1f] placeholder:font-[k-light] placeholder:text-[#86868b] outline-none transition-all"
+                                            placeholder="สแกนบาร์โค้ดสมาชิก..."
+                                            className="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-[#f5f5f7] border border-black/[0.08] focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 font-mono text-sm text-[#1d1d1f] placeholder:font-[k-light] placeholder:text-[#6e6e73] outline-none transition-all"
                                         />
-                                        <button
-                                            type="submit"
-                                            disabled={memberLoading || !memberBarcodeInput.trim()}
-                                            className="h-11 px-4 rounded-xl bg-[#1d1d1f] hover:bg-black/85 disabled:opacity-40 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                                        >
-                                            {memberLoading ? (
-                                                <Loader2 className="size-4 animate-spin" />
-                                            ) : (
-                                                <span>ตรวจสอบ</span>
-                                            )}
-                                        </button>
                                     </div>
+                                    <button
+                                        type="submit"
+                                        disabled={memberLoading || !memberBarcodeInput.trim()}
+                                        className="h-11 px-4 rounded-2xl bg-[#1d1d1f] hover:bg-black/85 disabled:opacity-40 text-white text-xs font-[k-medium] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                                    >
+                                        {memberLoading ? <Loader2 className="size-4 animate-spin" /> : "ถัดไป"}
+                                    </button>
                                 </div>
 
                                 {memberError && (
-                                    <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5 text-xs text-red-700">
-                                        <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                                    <div className="rounded-2xl bg-red-50 border border-red-200/80 px-3.5 py-2.5 flex items-center gap-2 text-xs text-red-700">
+                                        <AlertCircle className="size-4 shrink-0" />
                                         <span className="font-[k-regular]">{memberError}</span>
                                     </div>
                                 )}
                             </form>
                         ) : (
-                            /* STEP 2: Member Found -> Continuous Scan Book Barcodes */
+                            /* STEP 2: Scan Books */
                             <div className="space-y-4">
-                                {/* Active Member Card */}
-                                <div className="rounded-2xl bg-[#f5f5f7] border border-black/[0.06] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="flex items-start gap-3 min-w-0">
-                                        <div className="size-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                                            <UserCheck className="size-5" />
+                                {/* Compact Member Strip */}
+                                <div className="rounded-2xl bg-[#f5f5f7] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <div className="size-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                                            <UserCheck className="size-4" />
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="font-[k-medium] text-sm text-[#1d1d1f] truncate">
-                                                    {borrowMember.fullName}
-                                                </span>
-                                                <span className="px-2 py-0.5 rounded-full bg-white text-[11px] font-mono text-[#1d1d1f] border border-black/[0.06]">
-                                                    mbrid: {borrowMember.mbrid}
-                                                </span>
-                                                <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[11px] font-[k-medium] text-blue-700">
-                                                    {borrowMember.classificationName}
-                                                </span>
-                                            </div>
-                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#86868b] mt-1 font-[k-regular]">
-                                                <span className="font-mono">
-                                                    Barcode: {borrowMember.barcode_nmbr}
-                                                </span>
-                                                <span>•</span>
-                                                <span>
-                                                    กำลังยืมรวม{" "}
-                                                    <strong className="text-[#1d1d1f] font-[k-medium]">
-                                                        {borrowMember.activeBorrowCount}
-                                                    </strong>{" "}
-                                                    เล่ม
-                                                </span>
-                                                <span>•</span>
-                                                <span>
-                                                    {limitedPrivileges.length > 0
-                                                        ? `จำกัดสิทธิ์: ${limitedPrivileges
-                                                              .map((p) => `${p.materialName} ${p.checkout_limit} เล่ม`)
-                                                              .join(", ")}`
-                                                        : "สิทธิ์การยืม: ไม่จำกัดจำนวน"}
-                                                </span>
-                                            </div>
+                                            <p className="font-[k-medium] text-sm text-[#1d1d1f] truncate">
+                                                {borrowMember.fullName}
+                                            </p>
+                                            <p className="font-[k-regular] text-[11px] text-[#6e6e73] tabular-nums">
+                                                {borrowMember.classificationName} · กำลังยืม {borrowMember.activeBorrowCount} เล่ม
+                                            </p>
                                         </div>
                                     </div>
-
                                     <button
                                         type="button"
                                         onClick={handleSwitchMember}
-                                        className="h-8 px-3 rounded-full bg-white hover:bg-black/[0.04] border border-black/10 text-xs font-[k-medium] text-[#1d1d1f] inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 cursor-pointer transition-colors"
+                                        className="h-7 px-2.5 rounded-full bg-white hover:bg-black/[0.04] border border-black/[0.08] text-[11px] font-[k-medium] text-[#1d1d1f] inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                                     >
-                                        <RotateCcw className="size-3.5" />
-                                        <span>เปลี่ยนผู้ยืม</span>
+                                        <RotateCcw className="size-3" />
+                                        <span>เปลี่ยน</span>
                                     </button>
                                 </div>
 
-                                {/* Book Barcode Scanner Input */}
-                                <form onSubmit={handleBookScanSubmit} className="space-y-3">
-                                    <div className="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 p-4 space-y-2.5">
-                                        <div className="flex items-center justify-between text-xs">
-                                            <label
-                                                htmlFor="book-barcode-scanner"
-                                                className="font-[k-medium] text-[#1d1d1f] inline-flex items-center gap-1.5"
-                                            >
-                                                <Barcode className="size-4 text-emerald-600" />
-                                                ยิงบาร์โค้ดตัวเล่มหนังสือ (biblio_copy.barcode_nmbr)
-                                            </label>
-                                            <span className="inline-flex items-center gap-1 text-[11px] font-[k-regular] text-emerald-700">
-                                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                                ยิงต่อเนื่องได้ทันที
-                                            </span>
-                                        </div>
-
-                                        <div className="flex gap-2">
+                                {/* Book Barcode Input */}
+                                <form onSubmit={handleBookScanSubmit} className="space-y-2.5">
+                                    <div className="flex gap-2">
+                                        <div className="relative flex-1">
+                                            <Barcode className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-emerald-600 pointer-events-none" />
                                             <input
                                                 ref={bookInputRef}
                                                 id="book-barcode-scanner"
@@ -1926,93 +2416,68 @@ export default function LibraryPage() {
                                                 readOnly={borrowLoading}
                                                 autoComplete="off"
                                                 autoFocus
-                                                placeholder="ยิงบาร์โค้ดหนังสือเพื่อทำรายการยืม..."
-                                                className="flex-1 h-11 px-4 rounded-xl bg-white border border-black/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-[#1d1d1f] placeholder:font-[k-light] placeholder:text-[#86868b] outline-none transition-all"
+                                                placeholder="สแกนบาร์โค้ดหนังสือ..."
+                                                className="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-[#f5f5f7] border border-black/[0.08] focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 font-mono text-sm text-[#1d1d1f] placeholder:font-[k-light] placeholder:text-[#6e6e73] outline-none transition-all"
                                             />
-                                            <button
-                                                type="submit"
-                                                disabled={borrowLoading || !bookBarcodeInput.trim()}
-                                                className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                                            >
-                                                {borrowLoading ? (
-                                                    <Loader2 className="size-4 animate-spin" />
-                                                ) : (
-                                                    <span>ยืมเล่มนี้</span>
-                                                )}
-                                            </button>
                                         </div>
+                                        <button
+                                            type="submit"
+                                            disabled={borrowLoading || !bookBarcodeInput.trim()}
+                                            className="h-11 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-[k-medium] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                                        >
+                                            {borrowLoading ? <Loader2 className="size-4 animate-spin" /> : "ยืม"}
+                                        </button>
                                     </div>
 
                                     {borrowError && (
-                                        <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5 text-xs text-red-700">
-                                            <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                                        <div className="rounded-2xl bg-red-50 border border-red-200/80 px-3.5 py-2.5 flex items-center gap-2 text-xs text-red-700">
+                                            <AlertCircle className="size-4 shrink-0" />
                                             <span className="font-[k-regular]">{borrowError}</span>
                                         </div>
                                     )}
                                 </form>
 
-                                {/* Session Borrowed Books List */}
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between text-xs">
-                                        <h4 className="font-[k-medium] text-[#1d1d1f]">
-                                            รายการที่ยืมในรอบนี้ ({sessionBorrows.length} เล่ม)
-                                        </h4>
-                                        {staffUser && (
-                                            <span className="font-mono text-[11px] text-[#86868b]">
-                                                staff_id: {staffUser.userid}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {sessionBorrows.length === 0 ? (
-                                        <div className="rounded-2xl border border-black/[0.06] py-6 px-4 text-center text-xs text-[#86868b] font-[k-light]">
-                                            ยังไม่มีรายการที่ยิงในรอบนี้ — ใช้เครื่องสแกนยิงบาร์โค้ดหนังสือได้เลย
-                                        </div>
-                                    ) : (
-                                        <div className="max-h-52 overflow-y-auto divide-y divide-black/[0.06] rounded-2xl border border-black/[0.06] bg-white">
-                                            {sessionBorrows.map((item, i) => (
-                                                <div
-                                                    key={`${item.bibid}-${item.copyid}-${i}`}
-                                                    className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
-                                                >
-                                                    <div className="min-w-0 space-y-0.5">
-                                                        <p className="font-[k-medium] text-[#1d1d1f] truncate">
-                                                            {item.title}
-                                                        </p>
-                                                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#86868b]">
-                                                            <span className="font-mono text-[#1d1d1f] font-medium">
-                                                                Barcode: {item.barcode_nmbr}
-                                                            </span>
-                                                            <span>•</span>
-                                                            <span>ฉบับที่ {item.copyid}</span>
-                                                            <span>•</span>
-                                                            <span className="font-mono text-amber-700">
-                                                                status: {item.status_cd}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="text-right shrink-0">
-                                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-mono text-[11px] font-medium">
-                                                            <CalendarClock className="size-3" />
-                                                            คืน {item.due_back_dt}
-                                                        </span>
-                                                    </div>
+                                {/* Session List */}
+                                {sessionBorrows.length === 0 ? (
+                                    <p className="py-5 text-center text-xs font-[k-light] text-[#6e6e73]">
+                                        รอสแกนบาร์โค้ดหนังสือ...
+                                    </p>
+                                ) : (
+                                    <div className="max-h-52 overflow-y-auto divide-y divide-black/[0.06] rounded-2xl border border-black/[0.06]">
+                                        {sessionBorrows.map((item, i) => (
+                                            <div
+                                                key={`${item.bibid}-${item.copyid}-${i}`}
+                                                className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="font-[k-medium] text-[#1d1d1f] truncate">
+                                                        {item.title}
+                                                    </p>
+                                                    <p className="font-mono text-[11px] text-[#6e6e73]">
+                                                        {item.barcode_nmbr}
+                                                    </p>
                                                 </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
+                                                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-mono text-[11px] shrink-0">
+                                                    คืน {item.due_back_dt}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
 
-                                {/* Footer Finish Button */}
-                                <div className="pt-2 flex items-center justify-end gap-2 border-t border-black/[0.06]">
+                                {/* Footer */}
+                                <div className="pt-1 flex justify-end">
                                     <button
                                         type="button"
                                         onClick={handleFinishBorrowModal}
                                         className="h-10 px-5 rounded-full bg-[#1d1d1f] hover:bg-black/85 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                                     >
                                         <CheckCircle2 className="size-4" />
-                                        <span>เสร็จสิ้น ({sessionBorrows.length} เล่ม)</span>
+                                        <span>
+                                            {sessionBorrows.length > 0
+                                                ? `เสร็จสิ้น (${sessionBorrows.length})`
+                                                : "เสร็จสิ้น"}
+                                        </span>
                                     </button>
                                 </div>
                             </div>
@@ -2021,7 +2486,7 @@ export default function LibraryPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Return Modal (Hardware Barcode Scanner Workflow) */}
+            {/* Return Modal (Minimal Scanner Workflow) */}
             <Dialog
                 open={isReturnOpen}
                 onOpenChange={(open) => {
@@ -2035,41 +2500,26 @@ export default function LibraryPage() {
                 <DialogContent
                     initialFocus={returnInputRef}
                     onKeyDown={handleReturnModalKeyDown}
-                    className="sm:max-w-xl max-h-[88vh] overflow-y-auto rounded-3xl bg-white text-[#1d1d1f] border border-black/[0.08] p-0 shadow-2xl"
+                    className="sm:max-w-md max-h-[88vh] overflow-y-auto rounded-3xl bg-white text-[#1d1d1f] border border-black/[0.08] p-6 shadow-2xl"
                 >
-                    <div className="p-6 sm:p-7 space-y-5">
-                        {/* Header */}
-                        <div className="pr-6">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[11px] font-[k-medium] text-emerald-700 mb-2">
-                                <BookCheck className="size-3.5" />
-                                <span>ระบบคืนหนังสือด้วยเครื่องสแกนบาร์โค้ด</span>
-                            </div>
-                            <DialogTitle className="font-[k-medium] text-xl text-[#1d1d1f]">
-                                สแกนบาร์โค้ดหนังสือเพื่อคืน
+                    <div className="space-y-5">
+                        {/* Minimal Header */}
+                        <div className="flex items-center justify-between pr-7">
+                            <DialogTitle className="font-[k-medium] text-lg text-[#1d1d1f]">
+                                คืนหนังสือ
                             </DialogTitle>
-                            <p className="font-[k-light] text-xs text-[#86868b] mt-0.5">
-                                ยิงบาร์โค้ดหนังสือได้ต่อเนื่องหลายเล่ม ตรวจสอบรายการด้านล่างแล้วกดเสร็จสิ้นเพื่อนำหนังสือขึ้นชั้นทันที
-                            </p>
+                            {pendingReturns.length > 0 && (
+                                <span className="text-xs font-[k-medium] text-[#6e6e73] tabular-nums">
+                                    {pendingReturns.length} เล่ม
+                                </span>
+                            )}
                         </div>
 
                         {/* Scanner Input */}
-                        <form onSubmit={handleReturnScanSubmit} className="space-y-3">
-                            <div className="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 p-4 space-y-2.5">
-                                <div className="flex items-center justify-between text-xs">
-                                    <label
-                                        htmlFor="return-barcode-scanner"
-                                        className="font-[k-medium] text-[#1d1d1f] inline-flex items-center gap-1.5"
-                                    >
-                                        <Barcode className="size-4 text-emerald-600" />
-                                        บาร์โค้ดตัวเล่มหนังสือ (biblio_copy.barcode_nmbr)
-                                    </label>
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-[k-regular] text-emerald-700">
-                                        <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                        พร้อมรับสัญญาณเครื่องสแกน
-                                    </span>
-                                </div>
-
-                                <div className="flex gap-2">
+                        <form onSubmit={handleReturnScanSubmit} className="space-y-2.5">
+                            <div className="flex gap-2">
+                                <div className="relative flex-1">
+                                    <Barcode className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-emerald-600 pointer-events-none" />
                                     <input
                                         ref={returnInputRef}
                                         id="return-barcode-scanner"
@@ -2082,103 +2532,71 @@ export default function LibraryPage() {
                                         readOnly={returnLookupLoading || returnSubmitLoading}
                                         autoComplete="off"
                                         autoFocus
-                                        placeholder="ยิงบาร์โค้ดหนังสือที่ต้องการคืน..."
-                                        className="flex-1 h-11 px-4 rounded-xl bg-white border border-black/15 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 font-mono text-sm text-[#1d1d1f] placeholder:font-[k-light] placeholder:text-[#86868b] outline-none transition-all"
+                                        placeholder="สแกนบาร์โค้ดหนังสือ..."
+                                        className="w-full h-11 pl-10 pr-3.5 rounded-2xl bg-[#f5f5f7] border border-black/[0.08] focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 font-mono text-sm text-[#1d1d1f] placeholder:font-[k-light] placeholder:text-[#6e6e73] outline-none transition-all"
                                     />
-                                    <button
-                                        type="submit"
-                                        disabled={returnLookupLoading || returnSubmitLoading || !returnBarcodeInput.trim()}
-                                        className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                                    >
-                                        {returnLookupLoading ? (
-                                            <Loader2 className="size-4 animate-spin" />
-                                        ) : (
-                                            <span>เพิ่มรายการ</span>
-                                        )}
-                                    </button>
                                 </div>
+                                <button
+                                    type="submit"
+                                    disabled={returnLookupLoading || returnSubmitLoading || !returnBarcodeInput.trim()}
+                                    className="h-11 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-[k-medium] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                                >
+                                    {returnLookupLoading ? <Loader2 className="size-4 animate-spin" /> : "เพิ่ม"}
+                                </button>
                             </div>
 
                             {returnError && (
-                                <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5 text-xs text-red-700">
-                                    <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                                <div className="rounded-2xl bg-red-50 border border-red-200/80 px-3.5 py-2.5 flex items-center gap-2 text-xs text-red-700">
+                                    <AlertCircle className="size-4 shrink-0" />
                                     <span className="font-[k-regular]">{returnError}</span>
                                 </div>
                             )}
                         </form>
 
                         {/* Pending Return List */}
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between text-xs">
-                                <h4 className="font-[k-medium] text-[#1d1d1f]">
-                                    รายการที่กำลังจะคืน ({pendingReturns.length} เล่ม)
-                                </h4>
-                                {staffUser && (
-                                    <span className="font-mono text-[11px] text-[#86868b]">
-                                        staff_id: {staffUser.userid}
-                                    </span>
-                                )}
-                            </div>
-
-                            {pendingReturns.length === 0 ? (
-                                <div className="rounded-2xl border border-black/[0.06] py-8 px-4 text-center text-xs text-[#86868b] font-[k-light]">
-                                    ยังไม่มีรายการ — ใช้เครื่องสแกนยิงบาร์โค้ดหนังสือที่ต้องการคืนได้เลย
-                                </div>
-                            ) : (
-                                <div className="max-h-60 overflow-y-auto divide-y divide-black/[0.06] rounded-2xl border border-black/[0.06] bg-white">
-                                    {pendingReturns.map((item) => (
-                                        <div
-                                            key={item.barcode_nmbr}
-                                            className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
-                                        >
-                                            <div className="min-w-0 space-y-0.5">
-                                                <div className="flex items-center gap-2">
-                                                    <p className="font-[k-medium] text-[#1d1d1f] truncate">
-                                                        {item.title}
-                                                    </p>
-                                                    {item.isOverdue && (
-                                                        <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-[k-medium] shrink-0">
-                                                            เกินกำหนด
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#86868b]">
-                                                    <span className="font-mono text-[#1d1d1f] font-medium">
-                                                        Barcode: {item.barcode_nmbr}
+                        {pendingReturns.length === 0 ? (
+                            <p className="py-5 text-center text-xs font-[k-light] text-[#6e6e73]">
+                                รอสแกนบาร์โค้ดหนังสือที่ต้องการคืน...
+                            </p>
+                        ) : (
+                            <div className="max-h-60 overflow-y-auto divide-y divide-black/[0.06] rounded-2xl border border-black/[0.06]">
+                                {pendingReturns.map((item) => (
+                                    <div
+                                        key={item.barcode_nmbr}
+                                        className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <p className="font-[k-medium] text-[#1d1d1f] truncate">
+                                                    {item.title}
+                                                </p>
+                                                {item.isOverdue && (
+                                                    <span className="px-1.5 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-[k-medium] shrink-0">
+                                                        เกินกำหนด
                                                     </span>
-                                                    <span>•</span>
-                                                    <span>ฉบับที่ {item.copyid}</span>
-                                                    <span>•</span>
-                                                    <span>
-                                                        ผู้ยืม: <strong className="text-[#1d1d1f] font-[k-medium]">{item.borrowerName}</strong>
-                                                        {item.mbrid ? ` (mbrid: ${item.mbrid})` : ""}
-                                                    </span>
-                                                    {item.due_back_dt && (
-                                                        <>
-                                                            <span>•</span>
-                                                            <span className="font-mono">กำหนดคืน {item.due_back_dt}</span>
-                                                        </>
-                                                    )}
-                                                </div>
+                                                )}
                                             </div>
-
-                                            <button
-                                                type="button"
-                                                onClick={() => handleRemovePendingReturn(item.barcode_nmbr)}
-                                                disabled={returnSubmitLoading}
-                                                title="นำออกจากรายการคืน"
-                                                className="size-8 rounded-full hover:bg-red-50 text-[#86868b] hover:text-red-600 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-                                            >
-                                                <Trash2 className="size-4" />
-                                            </button>
+                                            <p className="font-[k-regular] text-[11px] text-[#6e6e73] truncate">
+                                                {item.borrowerName} · <span className="font-mono">{item.barcode_nmbr}</span>
+                                            </p>
                                         </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
 
-                        {/* Footer Commit Button */}
-                        <div className="pt-2 flex items-center justify-end gap-2 border-t border-black/[0.06]">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRemovePendingReturn(item.barcode_nmbr)}
+                                            disabled={returnSubmitLoading}
+                                            aria-label="นำออก"
+                                            className="size-7 rounded-full hover:bg-red-50 text-[#6e6e73] hover:text-red-600 inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                                        >
+                                            <Trash2 className="size-3.5" />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Footer */}
+                        <div className="pt-1 flex items-center justify-end gap-2">
                             <button
                                 type="button"
                                 onClick={handleCloseReturnModal}
@@ -2198,7 +2616,11 @@ export default function LibraryPage() {
                                 ) : (
                                     <CheckCircle2 className="size-4" />
                                 )}
-                                <span>เสร็จสิ้น (คืนขึ้นชั้น {pendingReturns.length} เล่ม)</span>
+                                <span>
+                                    {pendingReturns.length > 0
+                                        ? `ยืนยันคืน (${pendingReturns.length})`
+                                        : "ยืนยันคืน"}
+                                </span>
                             </button>
                         </div>
                     </div>
@@ -2220,7 +2642,7 @@ export default function LibraryPage() {
             </AnimatePresence>
 
             {/* 3D Wand Model at Bottom-Right Corner */}
-            <div className="fixed bottom-4 right-32 sm:right-40 z-20 pointer-events-auto">
+            <div className="fixed bottom-4 right-[9.75rem] sm:right-40 z-20 pointer-events-auto">
                 <WandModel3D className="w-20 h-24 sm:w-24 sm:h-28 cursor-grab active:cursor-grabbing" />
             </div>
 
@@ -2252,6 +2674,16 @@ export default function LibraryPage() {
                     damping: 24,
                     mass: 0.9,
                 }}
+                role={isGuideOpen ? undefined : "button"}
+                tabIndex={isGuideOpen ? undefined : 0}
+                aria-label={isGuideOpen ? undefined : "เปิดหนังสือคู่มือการใช้งาน"}
+                onKeyDown={(e) => {
+                    if (isGuideOpen) return
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        setIsGuideOpen(true)
+                    }
+                }}
                 onPointerDown={(e) => {
                     if (isGuideOpen) return
                     bookPointerDownRef.current = { x: e.clientX, y: e.clientY }
@@ -2268,7 +2700,7 @@ export default function LibraryPage() {
                 title={isGuideOpen ? "" : "คลิกเพื่อเปิดหนังสือคู่มือการใช้งาน"}
                 style={{ perspective: 1200 }}
                 className={cn(
-                    "fixed pointer-events-auto",
+                    "fixed pointer-events-auto rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600",
                     isGuideOpen ? "z-50" : "z-20 cursor-pointer"
                 )}
             >
@@ -2296,14 +2728,14 @@ export default function LibraryPage() {
                                 damping: 24,
                             }}
                             onClick={(e) => e.stopPropagation()}
-                            className="absolute inset-0 rounded-[26px] bg-[#fcfaf5] text-[#1d1d1f] border border-amber-900/15 shadow-[0_30px_90px_rgba(0,0,0,0.35)] overflow-hidden flex flex-col sm:flex-row"
+                            className="absolute inset-0 rounded-[26px] bg-[#fcfaf5] text-[#1d1d1f] border border-amber-900/15 shadow-[0_30px_90px_rgba(0,0,0,0.35)] overflow-y-auto sm:overflow-hidden flex flex-col sm:flex-row"
                         >
                             {/* Close Button */}
                             <button
                                 type="button"
                                 onClick={() => setIsGuideOpen(false)}
                                 aria-label="ปิดหนังสือคู่มือ"
-                                className="absolute top-3.5 right-3.5 z-20 size-8 rounded-full bg-black/[0.06] hover:bg-black/[0.12] text-[#515154] hover:text-[#1d1d1f] flex items-center justify-center transition-colors cursor-pointer"
+                                className="absolute top-3 right-3 z-20 size-10 rounded-full bg-black/[0.06] hover:bg-black/[0.12] text-[#515154] hover:text-[#1d1d1f] flex items-center justify-center transition-colors cursor-pointer"
                             >
                                 <X className="size-4" />
                             </button>
@@ -2332,7 +2764,7 @@ export default function LibraryPage() {
                             <div className="hidden sm:block absolute top-0 bottom-0 left-[40%] w-6 -translate-x-1/2 pointer-events-none bg-gradient-to-r from-transparent via-black/[0.08] to-transparent" />
 
                             {/* Right Page: Guide Content */}
-                            <div className="flex-1 overflow-y-auto p-5 sm:p-7 sm:pr-10 space-y-3.5">
+                            <div className="flex-1 min-h-0 sm:overflow-y-auto p-5 sm:p-7 sm:pr-12 space-y-3.5">
                                 <div className="rounded-2xl bg-white/85 border border-black/[0.06] p-4 space-y-1.5 shadow-2xs">
                                     <div className="flex items-center gap-2 font-[k-medium] text-sm text-[#1d1d1f]">
                                         <Search className="size-4 text-blue-600 shrink-0" />

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 import { jwtDecode } from "jwt-decode"
@@ -29,14 +29,10 @@ import {
     ShieldCheck,
     ShieldPlus,
     AlertCircle,
-    Clock,
     RefreshCw,
     LogOut,
-    FolderTree,
-    Layers,
     Library,
     CalendarClock,
-    CheckCircle2,
     Loader2,
     Barcode,
     Search,
@@ -194,6 +190,9 @@ export default function DashboardPage() {
     const [booksListLoading, setBooksListLoading] = useState<boolean>(false)
     const [booksList, setBooksList] = useState<DashboardBookItem[]>([])
     const [booksSearch, setBooksSearch] = useState<string>("")
+
+    // Breakdown Chart Tab State
+    const [breakdownTab, setBreakdownTab] = useState<"collection" | "material" | "member">("collection")
 
     useEffect(() => {
         if (typeof window === "undefined") return
@@ -444,9 +443,67 @@ export default function DashboardPage() {
         if (typeof window !== "undefined") {
             localStorage.removeItem("token")
         }
-        toast.success("ออกจากระบบเรียบร้อยแล้ว")
+        toast.success("ออกจากระบบเรียบร้อยแล้ว", { position: "bottom-right" })
         router.replace("/library")
     }
+
+    const donutSegments = useMemo(() => {
+        if (!overview) return []
+        const total = overview.books.totalCopies
+        if (total <= 0) return []
+        const available = overview.books.availableCopies
+        const overdue = overview.books.overdueCopies
+        const onTimeBorrowed = Math.max(0, overview.books.borrowedCopies - overdue)
+        const other = overview.books.otherCopies
+
+        const raw = [
+            { label: "พร้อมให้ยืม", count: available, color: "#10b981" },
+            { label: "กำลังยืม (ปกติ)", count: onTimeBorrowed, color: "#f59e0b" },
+            { label: "เกินกำหนดคืน", count: overdue, color: "#ef4444" },
+            { label: "สถานะอื่น", count: other, color: "#94a3b8" },
+        ].filter((s) => s.count > 0)
+
+        const circumference = 2 * Math.PI * 52
+        let accumulated = 0
+        return raw.map((seg) => {
+            const fraction = seg.count / total
+            const length = fraction * circumference
+            const offset = -accumulated
+            accumulated += length
+            return {
+                ...seg,
+                pct: Math.round(fraction * 100),
+                dashArray: `${length} ${circumference}`,
+                dashOffset: offset,
+            }
+        })
+    }, [overview])
+
+    const breakdownChartData = useMemo(() => {
+        if (!overview) return { items: [] as BreakdownItem[], total: 0, unit: "เรื่อง", color: "bg-blue-500" }
+        if (breakdownTab === "material") {
+            return {
+                items: [...overview.books.byMaterial].sort((a, b) => b.count - a.count).slice(0, 6),
+                total: overview.books.totalTitles,
+                unit: "เรื่อง",
+                color: "bg-emerald-500",
+            }
+        }
+        if (breakdownTab === "member") {
+            return {
+                items: [...overview.members.byClassification].sort((a, b) => b.count - a.count).slice(0, 6),
+                total: overview.members.total,
+                unit: "คน",
+                color: "bg-indigo-500",
+            }
+        }
+        return {
+            items: [...overview.books.byCollection].sort((a, b) => b.count - a.count).slice(0, 6),
+            total: overview.books.totalTitles,
+            unit: "เรื่อง",
+            color: "bg-blue-500",
+        }
+    }, [overview, breakdownTab])
 
     if (!authChecked) {
         return (
@@ -593,26 +650,22 @@ export default function DashboardPage() {
                     </motion.div>
                 </header>
 
-                <main className="max-w-6xl mx-auto px-6 sm:px-12 lg:px-16 py-6 sm:py-8 space-y-6">
+                <main className="max-w-6xl mx-auto px-6 sm:px-12 lg:px-16 pt-10 sm:pt-12 pb-16 space-y-6">
                     {/* Page Heading */}
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.35, ease: "easeOut" }}
+                        transition={{ duration: 0.3, ease: "easeOut" }}
                         className="flex flex-col sm:flex-row sm:items-end justify-between gap-2"
                     >
                         <div>
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-700 text-[11px] font-[k-medium] mb-2">
-                                <ShieldCheck className="size-3.5" />
-                                <span>ผู้ดูแลระบบ ({adminDisplayName})</span>
-                            </div>
                             <h1 className="font-[k-medium] text-2xl sm:text-3xl tracking-tight text-[#1d1d1f]">
-                                ภาพรวมข้อมูลพื้นฐานห้องสมุด
+                                ภาพรวมห้องสมุด
                             </h1>
+                            <p className="font-[k-light] text-xs sm:text-sm text-[#6e6e73] mt-0.5">
+                                ผู้ดูแลระบบ: {adminDisplayName} · อัปเดตล่าสุด {formattedUpdatedTime}
+                            </p>
                         </div>
-                        <p className="font-[k-regular] text-xs text-[#86868b]">
-                            อัปเดตล่าสุด: {formattedUpdatedTime}
-                        </p>
                     </motion.div>
 
                     {error && (
@@ -632,38 +685,30 @@ export default function DashboardPage() {
                     )}
 
                     {loading ? (
-                        <div className="space-y-6">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="space-y-5">
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                                 {Array.from({ length: 4 }).map((_, idx) => (
                                     <div
                                         key={idx}
                                         className="rounded-2xl bg-white p-5 border border-black/[0.05] shadow-2xs animate-pulse space-y-3"
                                     >
-                                        <div className="size-10 rounded-xl bg-black/[0.05]" />
-                                        <div className="h-3.5 w-24 bg-black/[0.05] rounded" />
-                                        <div className="h-7 w-20 bg-black/[0.07] rounded" />
-                                        <div className="h-3 w-32 bg-black/[0.04] rounded" />
+                                        <div className="h-3.5 w-20 bg-black/[0.05] rounded" />
+                                        <div className="h-7 w-24 bg-black/[0.07] rounded" />
+                                        <div className="h-3 w-28 bg-black/[0.04] rounded" />
                                     </div>
                                 ))}
                             </div>
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                                {Array.from({ length: 3 }).map((_, idx) => (
-                                    <div
-                                        key={idx}
-                                        className="rounded-2xl bg-white p-5 border border-black/[0.05] h-56 animate-pulse"
-                                    />
-                                ))}
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                                <div className="lg:col-span-5 rounded-3xl bg-white p-6 border border-black/[0.05] h-72 animate-pulse" />
+                                <div className="lg:col-span-7 rounded-3xl bg-white p-6 border border-black/[0.05] h-72 animate-pulse" />
                             </div>
                         </div>
                     ) : overview ? (
                         <>
-                            {/* Primary Summary Cards */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                {/* Total Members + Quick Add Member Icon Button */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.3, delay: 0.02 }}
+                            {/* 1. Essential KPIs (4 Clean Cards) */}
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                                {/* Members */}
+                                <div
                                     onClick={handleOpenMembersListModal}
                                     role="button"
                                     tabIndex={0}
@@ -673,64 +718,39 @@ export default function DashboardPage() {
                                             handleOpenMembersListModal()
                                         }
                                     }}
-                                    className="rounded-2xl bg-white border border-black/[0.06] hover:border-blue-500/35 hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col justify-between cursor-pointer transition-all group"
+                                    className="rounded-2xl bg-white border border-black/[0.06] hover:border-blue-500/35 hover:shadow-[0_10px_24px_rgba(0,0,0,0.05)] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col justify-between cursor-pointer transition-all group"
                                 >
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#86868b] group-hover:text-blue-600 transition-colors">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73] group-hover:text-blue-600 transition-colors">
                                             สมาชิกทั้งหมด
                                         </span>
-                                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                            <Tooltip>
-                                                <TooltipTrigger
-                                                    render={
-                                                        <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation()
-                                                                handleOpenMemberModal()
-                                                            }}
-                                                            aria-label="เพิ่มสมาชิกใหม่"
-                                                            className="size-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs cursor-pointer transition-all active:scale-95"
-                                                        />
-                                                    }
-                                                >
-                                                    <UserPlus className="size-4" />
-                                                </TooltipTrigger>
-                                                <TooltipContent className="font-[k-regular] text-xs">
-                                                    เพิ่มสมาชิกใหม่
-                                                </TooltipContent>
-                                            </Tooltip>
-                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                handleOpenMemberModal()
+                                            }}
+                                            aria-label="เพิ่มสมาชิกใหม่"
+                                            className="size-8 rounded-xl bg-blue-500/10 hover:bg-blue-600 text-blue-600 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                                        >
+                                            <UserPlus className="size-4" />
+                                        </button>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
-                                            <span className="font-[k-semi-bold] text-3xl tracking-tight text-[#1d1d1f]">
+                                            <span className="font-[k-semi-bold] text-2xl sm:text-3xl tracking-tight text-[#1d1d1f] tabular-nums">
                                                 {overview.members.total.toLocaleString()}
                                             </span>
-                                            <span className="font-[k-regular] text-xs text-[#86868b]">คน</span>
+                                            <span className="font-[k-regular] text-xs text-[#6e6e73]">คน</span>
                                         </div>
-                                        <div className="mt-2 pt-2 border-t border-black/[0.05] flex items-center justify-between text-xs font-[k-regular]">
-                                            <span className="text-emerald-700">
-                                                ใช้งานปกติ {overview.members.active.toLocaleString()} คน
-                                            </span>
-                                            {overview.members.inactive > 0 ? (
-                                                <span className="text-[#86868b]">
-                                                    ระงับ {overview.members.inactive.toLocaleString()}
-                                                </span>
-                                            ) : (
-                                                <span className="text-[11px] text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    ดูรายชื่อ →
-                                                </span>
-                                            )}
-                                        </div>
+                                        <p className="mt-1.5 text-xs font-[k-regular] text-emerald-700">
+                                            ใช้งานปกติ {overview.members.active.toLocaleString()} คน
+                                        </p>
                                     </div>
-                                </motion.div>
+                                </div>
 
-                                {/* Total Books (Copies & Titles) */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.3, delay: 0.06 }}
+                                {/* Total Books */}
+                                <div
                                     onClick={handleOpenBooksListModal}
                                     role="button"
                                     tabIndex={0}
@@ -740,349 +760,267 @@ export default function DashboardPage() {
                                             handleOpenBooksListModal()
                                         }
                                     }}
-                                    className="rounded-2xl bg-white border border-black/[0.06] hover:border-indigo-500/35 hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col justify-between cursor-pointer transition-all group"
+                                    className="rounded-2xl bg-white border border-black/[0.06] hover:border-indigo-500/35 hover:shadow-[0_10px_24px_rgba(0,0,0,0.05)] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col justify-between cursor-pointer transition-all group"
                                 >
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#86868b] group-hover:text-indigo-600 transition-colors">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73] group-hover:text-indigo-600 transition-colors">
                                             หนังสือทั้งหมด
                                         </span>
-                                        <div className="size-9 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
-                                            <BookOpen className="size-4.5" />
+                                        <div className="size-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+                                            <BookOpen className="size-4" />
                                         </div>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
-                                            <span className="font-[k-semi-bold] text-3xl tracking-tight text-[#1d1d1f]">
+                                            <span className="font-[k-semi-bold] text-2xl sm:text-3xl tracking-tight text-[#1d1d1f] tabular-nums">
                                                 {overview.books.totalCopies.toLocaleString()}
                                             </span>
-                                            <span className="font-[k-regular] text-xs text-[#86868b]">เล่ม</span>
+                                            <span className="font-[k-regular] text-xs text-[#6e6e73]">เล่ม</span>
                                         </div>
-                                        <div className="mt-2 pt-2 border-t border-black/[0.05] flex items-center justify-between text-xs font-[k-regular] text-[#86868b]">
-                                            <span>จาก {overview.books.totalTitles.toLocaleString()} ชื่อเรื่อง</span>
-                                            <span>OPAC {overview.books.publishedTitles.toLocaleString()} เรื่อง</span>
-                                        </div>
+                                        <p className="mt-1.5 text-xs font-[k-regular] text-[#6e6e73]">
+                                            {overview.books.totalTitles.toLocaleString()} ชื่อเรื่อง
+                                        </p>
                                     </div>
-                                </motion.div>
+                                </div>
 
-                                {/* Available on Shelf */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.3, delay: 0.1 }}
-                                    className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col justify-between"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#86868b]">
-                                            พร้อมให้ยืมบนชั้น
+                                {/* Available */}
+                                <div className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col justify-between">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73]">
+                                            พร้อมให้ยืม
                                         </span>
-                                        <div className="size-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                                            <BookCheck className="size-4.5" />
+                                        <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                                            <BookCheck className="size-4" />
                                         </div>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
-                                            <span className="font-[k-semi-bold] text-3xl tracking-tight text-[#1d1d1f]">
+                                            <span className="font-[k-semi-bold] text-2xl sm:text-3xl tracking-tight text-[#1d1d1f] tabular-nums">
                                                 {overview.books.availableCopies.toLocaleString()}
                                             </span>
-                                            <span className="font-[k-regular] text-xs text-[#86868b]">เล่ม</span>
+                                            <span className="font-[k-regular] text-xs text-[#6e6e73]">เล่ม</span>
                                         </div>
-                                        <div className="mt-2 pt-2 border-t border-black/[0.05] flex items-center justify-between text-xs font-[k-regular]">
-                                            <span className="text-emerald-700">คิดเป็น {availablePct}% ของทั้งหมด</span>
-                                            {overview.books.otherCopies > 0 && (
-                                                <span className="text-[#86868b]">
-                                                    สถานะอื่น {overview.books.otherCopies.toLocaleString()}
-                                                </span>
-                                            )}
-                                        </div>
+                                        <p className="mt-1.5 text-xs font-[k-regular] text-emerald-700 tabular-nums">
+                                            {availablePct}% ของคลังหนังสือ
+                                        </p>
                                     </div>
-                                </motion.div>
+                                </div>
 
-                                {/* Currently Borrowed & Overdue */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.3, delay: 0.14 }}
-                                    className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col justify-between"
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#86868b]">
+                                {/* Borrowed & Overdue */}
+                                <div className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.02)] flex flex-col justify-between">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73]">
                                             กำลังถูกยืม
                                         </span>
-                                        <div className="size-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                                            <BookMarked className="size-4.5" />
+                                        <div className="size-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+                                            <BookMarked className="size-4" />
                                         </div>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
-                                            <span className="font-[k-semi-bold] text-3xl tracking-tight text-[#1d1d1f]">
+                                            <span className="font-[k-semi-bold] text-2xl sm:text-3xl tracking-tight text-[#1d1d1f] tabular-nums">
                                                 {overview.books.borrowedCopies.toLocaleString()}
                                             </span>
-                                            <span className="font-[k-regular] text-xs text-[#86868b]">เล่ม</span>
+                                            <span className="font-[k-regular] text-xs text-[#6e6e73]">เล่ม</span>
                                         </div>
-                                        <div className="mt-2 pt-2 border-t border-black/[0.05] flex items-center justify-between text-xs font-[k-regular]">
-                                            {overview.books.overdueCopies > 0 ? (
-                                                <span className="text-red-600 font-[k-medium]">
-                                                    เกินกำหนดคืน {overview.books.overdueCopies.toLocaleString()} เล่ม
-                                                </span>
-                                            ) : (
-                                                <span className="text-emerald-700">ไม่มีรายการเกินกำหนดคืน</span>
-                                            )}
-                                        </div>
+                                        {overview.books.overdueCopies > 0 ? (
+                                            <p className="mt-1.5 text-xs font-[k-medium] text-red-600 tabular-nums">
+                                                เกินกำหนด {overview.books.overdueCopies.toLocaleString()} เล่ม
+                                            </p>
+                                        ) : (
+                                            <p className="mt-1.5 text-xs font-[k-regular] text-emerald-700">
+                                                ไม่มีรายการเกินกำหนด
+                                            </p>
+                                        )}
                                     </div>
-                                </motion.div>
+                                </div>
                             </div>
 
-                            {/* Secondary Status Strip (Catalog Status & Staff with Quick Add Staff Icon Button) */}
-                            <motion.div
-                                initial={{ opacity: 0, y: 12 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.3, delay: 0.18 }}
-                                className="grid grid-cols-1 sm:grid-cols-3 gap-4"
-                            >
-                                <div className="rounded-2xl bg-white border border-black/[0.06] px-5 py-4 flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="size-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                                            <CheckCircle2 className="size-4.5" />
-                                        </div>
-                                        <div>
-                                            <p className="font-[k-regular] text-xs text-[#86868b]">ตรวจสอบเสร็จสิ้น</p>
-                                            <p className="font-[k-medium] text-lg text-[#1d1d1f]">
-                                                {overview.books.completedTitles.toLocaleString()} เรื่อง
-                                            </p>
-                                        </div>
+                            {/* 2. Visual Graphs Row (Donut Status + Tabbed Bar Breakdown) */}
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                                {/* Left: SVG Donut Chart — Inventory Status */}
+                                <div className="lg:col-span-5 rounded-3xl bg-white border border-black/[0.06] p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col justify-between gap-5">
+                                    <div className="flex items-center justify-between">
+                                        <h2 className="font-[k-medium] text-sm sm:text-base text-[#1d1d1f]">
+                                            สัดส่วนสถานะหนังสือ
+                                        </h2>
+                                        <span className="font-[k-regular] text-xs text-[#6e6e73] tabular-nums">
+                                            {totalCopies.toLocaleString()} เล่ม
+                                        </span>
                                     </div>
-                                </div>
 
-                                <div className="rounded-2xl bg-white border border-black/[0.06] px-5 py-4 flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="size-9 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center">
-                                            <Clock className="size-4.5" />
-                                        </div>
-                                        <div>
-                                            <p className="font-[k-regular] text-xs text-[#86868b]">รายการรอตรวจสอบ</p>
-                                            <p className="font-[k-medium] text-lg text-[#1d1d1f]">
-                                                {overview.books.pendingTitles.toLocaleString()} เรื่อง
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
+                                    {totalCopies === 0 ? (
+                                        <p className="py-10 text-center text-xs font-[k-light] text-[#6e6e73]">
+                                            ยังไม่มีข้อมูลหนังสือในระบบ
+                                        </p>
+                                    ) : (
+                                        <div className="flex flex-col sm:flex-row items-center gap-6">
+                                            {/* Donut SVG */}
+                                            <div className="relative size-36 shrink-0 flex items-center justify-center">
+                                                <svg viewBox="0 0 128 128" className="size-full -rotate-90" aria-label="กราฟสถานะหนังสือ">
+                                                    <circle
+                                                        cx="64"
+                                                        cy="64"
+                                                        r="52"
+                                                        fill="none"
+                                                        stroke="rgba(0,0,0,0.05)"
+                                                        strokeWidth="14"
+                                                    />
+                                                    {donutSegments.map((seg) => (
+                                                        <circle
+                                                            key={seg.label}
+                                                            cx="64"
+                                                            cy="64"
+                                                            r="52"
+                                                            fill="none"
+                                                            stroke={seg.color}
+                                                            strokeWidth="14"
+                                                            strokeDasharray={seg.dashArray}
+                                                            strokeDashoffset={seg.dashOffset}
+                                                            strokeLinecap="butt"
+                                                        />
+                                                    ))}
+                                                </svg>
+                                                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                                                    <span className="font-[k-semi-bold] text-xl text-[#1d1d1f] tabular-nums leading-none">
+                                                        {availablePct}%
+                                                    </span>
+                                                    <span className="font-[k-regular] text-[10px] text-[#6e6e73] mt-1">
+                                                        พร้อมยืม
+                                                    </span>
+                                                </div>
+                                            </div>
 
-                                <div className="rounded-2xl bg-white border border-black/[0.06] px-5 py-4 flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <div className="size-9 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0">
-                                            <ShieldCheck className="size-4.5" />
+                                            {/* Legend */}
+                                            <div className="flex-1 w-full space-y-2.5">
+                                                {donutSegments.map((seg) => (
+                                                    <div key={seg.label} className="flex items-center justify-between gap-2 text-xs">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span
+                                                                className="size-2.5 rounded-full shrink-0"
+                                                                style={{ backgroundColor: seg.color }}
+                                                            />
+                                                            <span className="font-[k-regular] text-[#515154] truncate">
+                                                                {seg.label}
+                                                            </span>
+                                                        </div>
+                                                        <span className="font-[k-medium] text-[#1d1d1f] tabular-nums shrink-0">
+                                                            {seg.count.toLocaleString()}{" "}
+                                                            <span className="text-[#6e6e73] font-[k-regular]">({seg.pct}%)</span>
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className="font-[k-regular] text-xs text-[#86868b]">เจ้าหน้าที่ระบบทั้งหมด</p>
-                                            <p className="font-[k-medium] text-lg text-[#1d1d1f] truncate">
-                                                {overview.staff.total.toLocaleString()} คน{" "}
-                                                <span className="text-xs font-[k-regular] text-[#86868b]">
-                                                    (Admin {overview.staff.admins.toLocaleString()})
-                                                </span>
-                                            </p>
+                                    )}
+
+                                    {/* Compact Footer Summary (Replaces 3 separate secondary cards) */}
+                                    <div className="pt-4 border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6e6e73]">
+                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-[k-regular] tabular-nums">
+                                            <span>ตรวจแล้ว {overview.books.completedTitles.toLocaleString()}</span>
+                                            <span>·</span>
+                                            <span>รอตรวจ {overview.books.pendingTitles.toLocaleString()}</span>
+                                            <span>·</span>
+                                            <span>เจ้าหน้าที่ {overview.staff.total.toLocaleString()}</span>
                                         </div>
-                                    </div>
-                                    <Tooltip>
-                                        <TooltipTrigger
-                                            render={
-                                                <button
-                                                    type="button"
-                                                    onClick={handleOpenStaffModal}
-                                                    aria-label="เพิ่มเจ้าหน้าที่ใหม่"
-                                                    className="size-9 rounded-xl bg-purple-600 hover:bg-purple-700 text-white flex items-center justify-center shadow-xs cursor-pointer transition-all active:scale-95 shrink-0"
-                                                />
-                                            }
+                                        <button
+                                            type="button"
+                                            onClick={handleOpenStaffModal}
+                                            className="font-[k-medium] text-purple-600 hover:text-purple-700 inline-flex items-center gap-1 cursor-pointer transition-colors"
                                         >
-                                            <ShieldPlus className="size-4" />
-                                        </TooltipTrigger>
-                                        <TooltipContent className="font-[k-regular] text-xs">
-                                            เพิ่มเจ้าหน้าที่ใหม่
-                                        </TooltipContent>
-                                    </Tooltip>
+                                            <ShieldPlus className="size-3.5" />
+                                            <span>เพิ่มเจ้าหน้าที่</span>
+                                        </button>
+                                    </div>
                                 </div>
-                            </motion.div>
 
-                            {/* Breakdown Grid: Member Classifications, Collections, Materials */}
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                                {/* Members by Classification */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.32, delay: 0.2 }}
-                                    className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <div className="flex items-center gap-2">
-                                            <Users className="size-4 text-blue-600" />
-                                            <h2 className="font-[k-medium] text-sm text-[#1d1d1f]">
-                                                ประเภทสมาชิก
-                                            </h2>
+                                {/* Right: Clean Horizontal Bar Chart with Tabs */}
+                                <div className="lg:col-span-7 rounded-3xl bg-white border border-black/[0.06] p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col justify-between gap-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <h2 className="font-[k-medium] text-sm sm:text-base text-[#1d1d1f]">
+                                            สัดส่วนข้อมูลในระบบ
+                                        </h2>
+                                        <div className="inline-flex items-center p-1 rounded-full bg-[#f5f5f7] border border-black/[0.05]">
+                                            {(
+                                                [
+                                                    { key: "collection", label: "หมวดหมู่" },
+                                                    { key: "material", label: "ประเภทสื่อ" },
+                                                    { key: "member", label: "สมาชิก" },
+                                                ] as const
+                                            ).map((tab) => (
+                                                <button
+                                                    key={tab.key}
+                                                    type="button"
+                                                    onClick={() => setBreakdownTab(tab.key)}
+                                                    className={cn(
+                                                        "px-3 py-1 rounded-full text-xs font-[k-medium] cursor-pointer transition-all",
+                                                        breakdownTab === tab.key
+                                                            ? "bg-white text-[#1d1d1f] shadow-xs"
+                                                            : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                                                    )}
+                                                >
+                                                    {tab.label}
+                                                </button>
+                                            ))}
                                         </div>
-                                        <span className="font-[k-regular] text-xs text-[#86868b]">
-                                            {overview.members.total.toLocaleString()} คน
-                                        </span>
                                     </div>
 
-                                    {overview.members.byClassification.length === 0 ? (
-                                        <p className="font-[k-light] text-xs text-[#86868b] py-6 text-center">
-                                            ยังไม่มีข้อมูลสมาชิกในระบบ
+                                    {breakdownChartData.items.length === 0 ? (
+                                        <p className="py-10 text-center text-xs font-[k-light] text-[#6e6e73]">
+                                            ยังไม่มีข้อมูลในหมวดนี้
                                         </p>
                                     ) : (
-                                        <div className="space-y-3">
-                                            {overview.members.byClassification.map((item) => {
-                                                const pct = overview.members.total > 0
-                                                    ? Math.round((item.count / overview.members.total) * 100)
+                                        <div className="space-y-3.5 flex-1 flex flex-col justify-center">
+                                            {breakdownChartData.items.map((item) => {
+                                                const maxCount = breakdownChartData.items[0]?.count || 1
+                                                const barWidth = Math.round((item.count / maxCount) * 100)
+                                                const pct = breakdownChartData.total > 0
+                                                    ? Math.round((item.count / breakdownChartData.total) * 100)
                                                     : 0
+
                                                 return (
-                                                    <div key={item.code} className="space-y-1">
-                                                        <div className="flex items-center justify-between text-xs">
-                                                            <span className="font-[k-regular] text-[#1d1d1f] truncate pr-2">
-                                                                {item.name}
-                                                            </span>
-                                                            <span className="font-[k-medium] text-[#1d1d1f] shrink-0">
-                                                                {item.count.toLocaleString()} คน ({pct}%)
-                                                            </span>
-                                                        </div>
-                                                        <div className="h-1.5 w-full rounded-full bg-black/[0.05] overflow-hidden">
+                                                    <div key={item.code} className="grid grid-cols-12 items-center gap-3 text-xs">
+                                                        <span className="col-span-4 sm:col-span-4 font-[k-regular] text-[#1d1d1f] truncate">
+                                                            {item.name}
+                                                        </span>
+                                                        <div className="col-span-5 sm:col-span-6 h-2.5 rounded-full bg-black/[0.05] overflow-hidden">
                                                             <div
-                                                                className="h-full rounded-full bg-blue-500 transition-all duration-500"
-                                                                style={{ width: `${Math.max(pct, item.count > 0 ? 4 : 0)}%` }}
+                                                                className={cn(
+                                                                    "h-full rounded-full transition-all duration-500",
+                                                                    breakdownChartData.color
+                                                                )}
+                                                                style={{ width: `${Math.max(barWidth, item.count > 0 ? 4 : 0)}%` }}
                                                             />
                                                         </div>
+                                                        <span className="col-span-3 sm:col-span-2 text-right font-[k-medium] text-[#1d1d1f] tabular-nums whitespace-nowrap">
+                                                            {item.count.toLocaleString()}{" "}
+                                                            <span className="text-[#6e6e73] font-[k-regular]">({pct}%)</span>
+                                                        </span>
                                                     </div>
                                                 )
                                             })}
                                         </div>
                                     )}
-                                </motion.div>
-
-                                {/* Books by Collection */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.32, delay: 0.24 }}
-                                    className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <div className="flex items-center gap-2">
-                                            <FolderTree className="size-4 text-indigo-600" />
-                                            <h2 className="font-[k-medium] text-sm text-[#1d1d1f]">
-                                                หมวดหมู่สถานที่จัดเก็บ
-                                            </h2>
-                                        </div>
-                                        <span className="font-[k-regular] text-xs text-[#86868b]">
-                                            {overview.books.totalTitles.toLocaleString()} เรื่อง
-                                        </span>
-                                    </div>
-
-                                    {overview.books.byCollection.length === 0 ? (
-                                        <p className="font-[k-light] text-xs text-[#86868b] py-6 text-center">
-                                            ยังไม่มีข้อมูลหมวดหมู่หนังสือ
-                                        </p>
-                                    ) : (
-                                        <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
-                                            {overview.books.byCollection.map((item) => {
-                                                const pct = overview.books.totalTitles > 0
-                                                    ? Math.round((item.count / overview.books.totalTitles) * 100)
-                                                    : 0
-                                                return (
-                                                    <div key={item.code} className="space-y-1">
-                                                        <div className="flex items-center justify-between text-xs">
-                                                            <span className="font-[k-regular] text-[#1d1d1f] truncate pr-2">
-                                                                {item.name}
-                                                            </span>
-                                                            <span className="font-[k-medium] text-[#1d1d1f] shrink-0">
-                                                                {item.count.toLocaleString()} เรื่อง
-                                                            </span>
-                                                        </div>
-                                                        <div className="h-1.5 w-full rounded-full bg-black/[0.05] overflow-hidden">
-                                                            <div
-                                                                className="h-full rounded-full bg-indigo-500 transition-all duration-500"
-                                                                style={{ width: `${Math.max(pct, item.count > 0 ? 4 : 0)}%` }}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                )
-                                            })}
-                                        </div>
-                                    )}
-                                </motion.div>
-
-                                {/* Books by Material Type */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 12 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.32, delay: 0.28 }}
-                                    className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <div className="flex items-center gap-2">
-                                            <Layers className="size-4 text-emerald-600" />
-                                            <h2 className="font-[k-medium] text-sm text-[#1d1d1f]">
-                                                ประเภททรัพยากร
-                                            </h2>
-                                        </div>
-                                        <span className="font-[k-regular] text-xs text-[#86868b]">
-                                            {overview.books.byMaterial.length} ประเภท
-                                        </span>
-                                    </div>
-
-                                    {overview.books.byMaterial.length === 0 ? (
-                                        <p className="font-[k-light] text-xs text-[#86868b] py-6 text-center">
-                                            ยังไม่มีข้อมูลประเภททรัพยากร
-                                        </p>
-                                    ) : (
-                                        <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
-                                            {overview.books.byMaterial.map((item) => {
-                                                const pct = overview.books.totalTitles > 0
-                                                    ? Math.round((item.count / overview.books.totalTitles) * 100)
-                                                    : 0
-                                                return (
-                                                    <div key={item.code} className="space-y-1">
-                                                        <div className="flex items-center justify-between text-xs">
-                                                            <span className="font-[k-regular] text-[#1d1d1f] truncate pr-2">
-                                                                {item.name}
-                                                            </span>
-                                                            <span className="font-[k-medium] text-[#1d1d1f] shrink-0">
-                                                                {item.count.toLocaleString()} เรื่อง
-                                                            </span>
-                                                        </div>
-                                                        <div className="h-1.5 w-full rounded-full bg-black/[0.05] overflow-hidden">
-                                                            <div
-                                                                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                                                                style={{ width: `${Math.max(pct, item.count > 0 ? 4 : 0)}%` }}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                )
-                                            })}
-                                        </div>
-                                    )}
-                                </motion.div>
+                                </div>
                             </div>
 
-                            {/* Currently Borrowed Books Preview */}
-                            <motion.div
-                                initial={{ opacity: 0, y: 12 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.34, delay: 0.32 }}
-                                className="rounded-2xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                            >
+                            {/* 3. Active Borrows Table */}
+                            <div className="rounded-3xl bg-white border border-black/[0.06] p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center gap-2">
                                         <CalendarClock className="size-4.5 text-amber-600" />
                                         <h2 className="font-[k-medium] text-sm sm:text-base text-[#1d1d1f]">
-                                            รายการหนังสือที่กำลังถูกยืมล่าสุด
+                                            รายการกำลังถูกยืมล่าสุด
                                         </h2>
                                     </div>
-                                    <span className="font-[k-regular] text-xs text-[#86868b]">
-                                        ทั้งหมด {overview.books.borrowedCopies.toLocaleString()} เล่ม
+                                    <span className="font-[k-regular] text-xs text-[#6e6e73] tabular-nums">
+                                        {overview.books.borrowedCopies.toLocaleString()} เล่ม
                                     </span>
                                 </div>
 
                                 {overview.activeBorrows.length === 0 ? (
                                     <div className="py-8 text-center">
-                                        <p className="font-[k-regular] text-sm text-[#86868b]">
+                                        <p className="font-[k-regular] text-sm text-[#6e6e73]">
                                             ขณะนี้ไม่มีรายการหนังสือที่กำลังถูกยืม
                                         </p>
                                     </div>
@@ -1090,8 +1028,7 @@ export default function DashboardPage() {
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-left border-collapse">
                                             <thead>
-                                                <tr className="border-b border-black/[0.06] text-[11px] font-[k-medium] text-[#86868b]">
-                                                    <th className="pb-2.5 pr-4">บาร์โค้ด</th>
+                                                <tr className="border-b border-black/[0.06] text-[11px] font-[k-medium] text-[#6e6e73]">
                                                     <th className="pb-2.5 pr-4">ชื่อหนังสือ</th>
                                                     <th className="pb-2.5 pr-4">ผู้ยืม</th>
                                                     <th className="pb-2.5 pr-4">กำหนดคืน</th>
@@ -1101,30 +1038,32 @@ export default function DashboardPage() {
                                             <tbody className="divide-y divide-black/[0.05] text-xs font-[k-regular]">
                                                 {overview.activeBorrows.map((item) => (
                                                     <tr key={`${item.bibid}-${item.copyid}`} className="hover:bg-black/[0.015]">
-                                                        <td className="py-3 pr-4 font-mono text-[11px] text-[#1d1d1f] whitespace-nowrap">
-                                                            {item.barcode_nmbr}
-                                                        </td>
-                                                        <td className="py-3 pr-4 font-[k-medium] text-[#1d1d1f] max-w-[260px] truncate">
-                                                            {item.title}
+                                                        <td className="py-3 pr-4 max-w-[280px]">
+                                                            <p className="font-[k-medium] text-[#1d1d1f] truncate">
+                                                                {item.title}
+                                                            </p>
+                                                            <p className="font-mono text-[10px] text-[#6e6e73]">
+                                                                {item.barcode_nmbr}
+                                                            </p>
                                                         </td>
                                                         <td className="py-3 pr-4 text-[#1d1d1f] whitespace-nowrap">
                                                             {item.borrowerName}
                                                             {item.borrowerBarcode && (
-                                                                <span className="ml-1.5 font-mono text-[11px] text-[#86868b]">
+                                                                <span className="ml-1.5 font-mono text-[11px] text-[#6e6e73]">
                                                                     ({item.borrowerBarcode})
                                                                 </span>
                                                             )}
                                                         </td>
-                                                        <td className="py-3 pr-4 font-mono text-[11px] text-[#86868b] whitespace-nowrap">
+                                                        <td className="py-3 pr-4 font-mono text-[11px] text-[#6e6e73] whitespace-nowrap tabular-nums">
                                                             {item.due_back_dt || "-"}
                                                         </td>
                                                         <td className="py-3 text-right whitespace-nowrap">
                                                             {item.isOverdue ? (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[11px] font-[k-medium]">
+                                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 text-[11px] font-[k-medium]">
                                                                     เกินกำหนด
                                                                 </span>
                                                             ) : (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-[k-medium]">
+                                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-[k-medium]">
                                                                     กำลังยืม
                                                                 </span>
                                                             )}
@@ -1135,7 +1074,7 @@ export default function DashboardPage() {
                                         </table>
                                     </div>
                                 )}
-                            </motion.div>
+                            </div>
                         </>
                     ) : null}
                 </main>

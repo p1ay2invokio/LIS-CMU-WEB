@@ -103,7 +103,7 @@ export default function LoginPage() {
       transition={{ duration: 0.8, ease: "easeOut" }}
       className="min-h-screen flex items-center justify-center bg-muted/40 p-4 font-[k-regular] relative overflow-hidden"
     >
-      <Toaster position="top-center" richColors />
+      <Toaster position="bottom-right" richColors />
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
