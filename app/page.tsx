@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import {
@@ -11,18 +11,8 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion"
-import { ArrowRight, BookOpen, Sparkles } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import LightRays from "../components/LightRays"
-
-const BookModel3D = dynamic(
-  () => import("@/components/BookModel3D").then((m) => m.BookModel3D),
-  { ssr: false }
-)
-
-const WandModel3D = dynamic(
-  () => import("@/components/BookModel3D").then((m) => m.WandModel3D),
-  { ssr: false }
-)
 
 const ScrollDrivenModelCanvas = dynamic(
   () =>
@@ -80,6 +70,29 @@ export default function Home() {
   const router = useRouter()
   const modelsRef = useRef<HTMLElement>(null)
   const showcaseRef = useRef<HTMLElement>(null)
+
+  // Keep loading overlay up until both 3D models (bookshelf & macbook) finish loading
+  const [bookshelfReady, setBookshelfReady] = useState(false)
+  const [macbookReady, setMacbookReady] = useState(false)
+  const [forceReady, setForceReady] = useState(false)
+
+  const handleBookshelfLoaded = useCallback(() => {
+    setBookshelfReady(true)
+  }, [])
+
+  const handleMacbookLoaded = useCallback(() => {
+    setMacbookReady(true)
+  }, [])
+
+  // Safety fallback so slow/failed network never blocks the page indefinitely
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setForceReady(true)
+    }, 10000)
+    return () => clearTimeout(timer)
+  }, [])
+
+  const isLoading = !forceReady && !(bookshelfReady && macbookReady)
 
   // Track entrance of Section 2 (3D Models) for seamless dark-to-white crossfade
   const { scrollYProgress: enterProgress } = useScroll({
@@ -150,14 +163,28 @@ export default function Home() {
       style={{ backgroundColor: bgColor }}
       className="relative text-white w-full overflow-x-clip selection:bg-black/15"
     >
+      <AnimatePresence>
+        {isLoading && (
+          <motion.div
+            key="page-loader"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
+            className="fixed inset-0 z-50 bg-[#0e1111] flex flex-col items-center justify-center gap-3 pointer-events-auto"
+          >
+            <div className="size-8 rounded-full border-2 border-white/20 border-t-white animate-spin" />
+            <p className="font-[k-light] text-xs tracking-wider text-white/60">
+              กำลังโหลด...
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ============================================================
           SECTION 1: HERO (โรงเรียนวัดห้วยแก้ว)
          ============================================================ */}
       <motion.section
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
         style={{ opacity: heroOpacity }}
-        transition={{ duration: 0.8, ease: "easeOut" }}
         className="relative text-white w-full h-screen flex flex-col items-center justify-center overflow-hidden px-6"
       >
         <div className="absolute inset-0 pointer-events-none [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)]">
@@ -180,9 +207,9 @@ export default function Home() {
 
         {/* Center Hero Typography & Single CTA */}
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="relative z-20 flex flex-col items-center text-center max-w-3xl"
         >
 
@@ -242,6 +269,7 @@ export default function Home() {
                 <ScrollDrivenModelCanvas
                   model="bookshelf"
                   progress={smoothModelsProgress}
+                  onLoaded={handleBookshelfLoaded}
                   className="w-full h-full"
                 />
               </div>
@@ -264,6 +292,7 @@ export default function Home() {
                 <ScrollDrivenModelCanvas
                   model="macbook"
                   progress={smoothModelsProgress}
+                  onLoaded={handleMacbookLoaded}
                   className="w-full h-full"
                 />
               </div>
@@ -451,6 +480,8 @@ function ScrollDrivenPhoto({
       <img
         src={item.image}
         alt={item.title}
+        loading="lazy"
+        decoding="async"
         className="w-full h-full object-cover"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />

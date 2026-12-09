@@ -6,46 +6,19 @@ import { jwtDecode } from "jwt-decode"
 import { PlayBook } from "@/class/playbook.class"
 import { toast } from "sonner"
 import { Toaster } from "@/components/ui/sonner"
+import { CatalogSidebar } from "@/components/CatalogSidebar"
 import {
-    Sidebar,
-    SidebarContent,
-    SidebarFooter,
-    SidebarGroup,
-    SidebarGroupContent,
-    SidebarGroupLabel,
-    SidebarHeader,
     SidebarInset,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-    SidebarMenuSub,
-    SidebarMenuSubButton,
-    SidebarMenuSubItem,
     SidebarProvider,
-    SidebarRail,
-    SidebarSeparator,
     SidebarTrigger,
 } from "@/components/ui/sidebar"
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
     BookOpen,
     BookPlus,
-    PlusCircle,
-    ChevronDown,
-    ChevronsUpDown,
-    ShieldCheck,
     User,
-    LogOut,
     History,
     Search,
     Calendar,
@@ -118,7 +91,6 @@ export default function HistoryPage() {
     const [searchQuery, setSearchQuery] = useState<string>("")
     const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "completed">("all")
     const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
-    const [isCatalogSubMenuOpen, setIsCatalogSubMenuOpen] = useState<boolean>(false)
 
     // Load History Data: decode token from storage -> send userid to backend
     const loadHistory = useCallback(async (explicitUserId?: number) => {
@@ -245,185 +217,13 @@ export default function HistoryPage() {
         <SidebarProvider>
             <Toaster position="top-center" richColors />
             <div className="flex min-h-screen w-full bg-muted/20">
-                {/* Sidebar */}
-                <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-                    <SidebarHeader className="border-b border-sidebar-border p-3">
-                        <div className="flex items-center gap-2.5 overflow-hidden">
-                            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-transparent text-primary-foreground shadow-sm">
-                                <img src="/cmulogo.png" alt="CMU Logo" />
-                            </div>
-                            <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                                <span className="truncate font-semibold font-[k-medium] text-[16px] text-sidebar-foreground">
-                                    LIS CMU CATALOGING
-                                </span>
-                                <span className="truncate text-xs text-muted-foreground font-[k-light]">
-                                    สารสนเทศศึกษา
-                                </span>
-                            </div>
-                        </div>
-                    </SidebarHeader>
-
-                    <SidebarContent className="px-2 py-2">
-                        {/* กลุ่มเมนู: ระบบลงรายการหนังสือ */}
-                        <SidebarGroup>
-                            <SidebarGroupLabel className="font-[k-medium] text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
-                                ระบบลงรายการ (Cataloging)
-                            </SidebarGroupLabel>
-                            <SidebarGroupContent>
-                                <SidebarMenu>
-                                    <SidebarMenuItem>
-                                        <SidebarMenuButton
-                                            onClick={() => router.push("/catalog")}
-                                            tooltip="ระบบลงรายการหนังสือ"
-                                            className="cursor-pointer font-[k-medium]"
-                                        >
-                                            <BookPlus className="size-4" />
-                                            <span>ลงรายการ</span>
-                                        </SidebarMenuButton>
-
-                                        {isCatalogSubMenuOpen && (
-                                            <SidebarMenuSub>
-                                                <SidebarMenuSubItem>
-                                                    <SidebarMenuSubButton
-                                                        onClick={() => router.push("/catalog")}
-                                                        className="cursor-pointer font-[k-regular]"
-                                                    >
-                                                        <PlusCircle className="size-3.5" />
-                                                        <span>ลงรายการใหม่</span>
-                                                    </SidebarMenuSubButton>
-                                                </SidebarMenuSubItem>
-                                            </SidebarMenuSub>
-                                        )}
-                                    </SidebarMenuItem>
-                                </SidebarMenu>
-                            </SidebarGroupContent>
-                        </SidebarGroup>
-
-                        <SidebarSeparator className="my-2" />
-
-                        {/* กลุ่มเมนู: จัดการและรายงาน */}
-                        <SidebarGroup>
-                            <SidebarGroupLabel className="font-[k-medium] text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
-                                รายงาน & การตั้งค่า
-                            </SidebarGroupLabel>
-                            <SidebarGroupContent>
-                                <SidebarMenu>
-                                    <SidebarMenuItem>
-                                        <SidebarMenuButton
-                                            isActive={true}
-                                            tooltip="ประวัติการลงรายการ"
-                                            className="cursor-pointer font-[k-medium]"
-                                        >
-                                            <History className="size-4 text-primary" />
-                                            <span>ประวัติการลงรายการ</span>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                </SidebarMenu>
-                            </SidebarGroupContent>
-                        </SidebarGroup>
-                    </SidebarContent>
-
-                    {/* ส่วนท้าย (Footer) แสดง ID และข้อมูลผู้ใช้งานที่กำลัง Login พร้อมเมนู Dropdown */}
-                    <SidebarFooter className="border-t border-sidebar-border p-2">
-                        <SidebarMenu>
-                            <SidebarMenuItem>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger
-                                        render={
-                                            <SidebarMenuButton
-                                                size="lg"
-                                                className="w-full cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                                            >
-                                                <div className="relative">
-                                                    <Avatar className="size-8 rounded-lg border border-sidebar-border">
-                                                        <AvatarImage src={user?.avatar} alt={displayName} />
-                                                        <AvatarFallback suppressHydrationWarning className="rounded-lg bg-primary/10 text-primary font-[k-medium] text-xs">
-                                                            {user?.initials || displayUsername?.slice(0, 2).toUpperCase() || "LI"}
-                                                        </AvatarFallback>
-                                                    </Avatar>
-                                                    {/* สถานะ Online (จุดสีเขียว) */}
-                                                    <span className="absolute bottom-0 right-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
-                                                </div>
-
-                                                <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                                                    <span className="truncate font-semibold font-[k-medium] text-[13px] flex items-center gap-1.5">
-                                                        <span suppressHydrationWarning>{displayName}</span>
-                                                    </span>
-                                                    <span suppressHydrationWarning className="truncate text-xs font-[k-regular] text-gray-500">
-                                                        {displayUsername}
-                                                    </span>
-                                                </div>
-
-                                                <ChevronsUpDown className="ml-auto size-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                                            </SidebarMenuButton>
-                                        }
-                                    />
-
-                                    {/* เมนูเมื่อกดที่ Footer Profile */}
-                                    <DropdownMenuContent
-                                        className="w-64 rounded-lg p-2"
-                                        side="top"
-                                        align="start"
-                                        sideOffset={8}
-                                    >
-                                        <div className="flex items-center gap-3 p-2">
-                                            <Avatar className="size-10 rounded-lg border">
-                                                <AvatarImage src={user?.avatar} alt={displayName} />
-                                                <AvatarFallback suppressHydrationWarning className="rounded-lg bg-primary/10 text-primary font-[k-medium]">
-                                                    {user?.initials || displayName?.slice(0, 2).toUpperCase() || "LI"}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                            <div className="grid flex-1 text-left text-sm leading-tight">
-                                                <span suppressHydrationWarning className="font-semibold font-[k-medium] text-[14px]">
-                                                    {displayName}
-                                                </span>
-                                                <span suppressHydrationWarning className="text-xs text-muted-foreground font-[k-regular]">
-                                                    {displayUsername}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div className="px-2 py-1.5 bg-muted/50 rounded-md my-1 text-xs">
-                                            <div className="flex items-center gap-1.5 text-muted-foreground font-[k-light]">
-                                                <ShieldCheck className="size-3.5 text-emerald-600" />
-                                                <span>สถานะ: <strong className="text-foreground font-[k-regular]">ฝ่าย IT</strong></span>
-                                            </div>
-                                        </div>
-
-                                        <DropdownMenuSeparator />
-
-                                        <DropdownMenuItem
-                                            onClick={() => {
-                                                const logoutPromise = new Promise<string>((resolve) => {
-                                                    setTimeout(() => {
-                                                        localStorage.removeItem("token")
-                                                        resolve("ออกจากระบบเรียบร้อยแล้ว")
-                                                        router.replace("/login")
-                                                    }, 1000)
-                                                })
-
-                                                toast.promise(logoutPromise, {
-                                                    loading: "กำลังออกจากระบบ...",
-                                                    success: (msg: string) => msg,
-                                                    error: () => "ไม่สามารถออกจากระบบได้",
-                                                    position: "bottom-right",
-                                                })
-                                            }}
-                                            variant="destructive"
-                                            className="cursor-pointer font-[k-medium] text-sm text-destructive"
-                                        >
-                                            <LogOut className="mr-2 size-4" />
-                                            <span>ออกจากระบบ (Logout)</span>
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </SidebarMenuItem>
-                        </SidebarMenu>
-                    </SidebarFooter>
-
-                    {/* รางด้านข้างสำหรับกดหรือลากเพื่อย่อ-ขยาย (SidebarRail) */}
-                    <SidebarRail />
-                </Sidebar>
+                {/* Sidebar ใช้ Component เดียวกันกับหน้า Catalog */}
+                <CatalogSidebar
+                    activeKey="history"
+                    user={user}
+                    displayName={displayName}
+                    displayUsername={displayUsername}
+                />
 
                 {/* Main Content */}
                 <SidebarInset className="flex flex-col flex-1 min-w-0">

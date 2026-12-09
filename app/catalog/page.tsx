@@ -2,24 +2,10 @@
 
 import * as React from "react"
 import { useEffect, useState } from "react"
+import { CatalogSidebar } from "@/components/CatalogSidebar"
 import {
-    Sidebar,
-    SidebarContent,
-    SidebarFooter,
-    SidebarGroup,
-    SidebarGroupContent,
-    SidebarGroupLabel,
-    SidebarHeader,
     SidebarInset,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-    SidebarMenuSub,
-    SidebarMenuSubButton,
-    SidebarMenuSubItem,
     SidebarProvider,
-    SidebarRail,
-    SidebarSeparator,
     SidebarTrigger,
 } from "@/components/ui/sidebar"
 import {
@@ -88,6 +74,7 @@ import {
     FileText,
     Tag,
     Building2,
+    Moon,
     Hash,
     Layers,
     CircleDollarSign,
@@ -305,6 +292,14 @@ const Catalog = () => {
 
     const [activeMenu, setActiveMenu] = React.useState<string>("catalog-new")
     const [isCatalogSubMenuOpen, setIsCatalogSubMenuOpen] = React.useState<boolean>(true)
+
+    React.useEffect(() => {
+        if (typeof window === "undefined") return
+        const tab = new URLSearchParams(window.location.search).get("tab")
+        if (tab === "midnight-rules") {
+            setActiveMenu("midnight-rules")
+        }
+    }, [])
     const [items, setItems] = React.useState<any[]>([])
 
     // สถิติจากฐานข้อมูล (จำนวนชื่อเรื่อง, จำนวนเล่ม, รายการรอตรวจสอบ, ตรวจสอบแล้ว)
@@ -1138,179 +1133,16 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
         <SidebarProvider>
 
             <div className="flex min-h-screen w-full bg-muted/20">
-                {/* Sidebar รองรับการเปิด-ปิด (Collapsible) */}
-                <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-                    {/* ส่วนหัวของ Sidebar (Header) */}
-                    <SidebarHeader className="border-b border-sidebar-border p-3">
-                        <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2.5 overflow-hidden">
-                                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-transparent text-primary-foreground shadow-sm">
-                                    <img src={'/cmulogo.png'}></img>
-                                </div>
-                                <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                                    <span className="truncate font-semibold font-[k-medium] text-[16px] text-sidebar-foreground">
-                                        LIS CMU CATALOGING
-                                    </span>
-                                    <span className="truncate text-xs text-muted-foreground font-[k-light]">
-                                        สารสนเทศศึกษา
-                                    </span>
-                                </div>
-                            </div>
-
-                        </div>
-                    </SidebarHeader>
-
-                    {/* เมนูการทำงานหลัก (Sidebar Content) */}
-                    <SidebarContent className="px-2 py-2">
-                        {/* กลุ่มเมนู: ระบบลงรายการหนังสือ */}
-                        <SidebarGroup>
-                            <SidebarGroupLabel className="font-[k-medium] text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
-                                ระบบลงรายการ (Cataloging)
-                            </SidebarGroupLabel>
-                            <SidebarGroupContent>
-                                <SidebarMenu>
-                                    {/* เมนูหลัก "ลงรายการ" */}
-                                    <SidebarMenuItem>
-                                        <SidebarMenuButton
-                                            isActive={activeMenu.startsWith("catalog")}
-                                            onClick={() => setIsCatalogSubMenuOpen((prev) => !prev)}
-                                            tooltip="ระบบลงรายการหนังสือ"
-                                            className="cursor-pointer font-[k-medium]"
-                                        >
-                                            <BookPlus className="size-4" />
-                                            <span>ลงรายการ</span>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                </SidebarMenu>
-                            </SidebarGroupContent>
-                        </SidebarGroup>
-
-                        <SidebarSeparator className="my-2" />
-
-                        {/* กลุ่มเมนู: จัดการและรายงาน */}
-                        <SidebarGroup>
-                            <SidebarGroupLabel className="font-[k-medium] text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
-                                รายงาน & การตั้งค่า
-                            </SidebarGroupLabel>
-                            <SidebarGroupContent>
-                                <SidebarMenu>
-                                    <SidebarMenuItem>
-                                        <SidebarMenuButton
-                                            isActive={activeMenu === "history"}
-                                            onClick={() => router.push("/history")}
-                                            tooltip="ประวัติการลงรายการ"
-                                            className="cursor-pointer font-[k-regular]"
-                                        >
-                                            <History className="size-4" />
-                                            <span>ประวัติการลงรายการ</span>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                </SidebarMenu>
-                            </SidebarGroupContent>
-                        </SidebarGroup>
-                    </SidebarContent>
-
-                    {/* ส่วนท้าย (Footer) แสดง ID และข้อมูลผู้ใช้งานที่กำลัง Login (Mock Data) */}
-                    <SidebarFooter className="border-t border-sidebar-border p-2">
-                        <SidebarMenu>
-                            <SidebarMenuItem>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger
-                                        render={
-                                            <SidebarMenuButton
-                                                size="lg"
-                                                className="w-full cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                                            >
-                                                <div className="relative">
-                                                    <Avatar className="size-8 rounded-lg border border-sidebar-border">
-                                                        <AvatarImage src={user?.avatar} alt={user?.name || user?.username} />
-                                                        <AvatarFallback suppressHydrationWarning className="rounded-lg bg-primary/10 text-primary font-[k-medium] text-xs">
-                                                            {user?.initials || user?.username?.slice(0, 2).toUpperCase() || "LI"}
-                                                        </AvatarFallback>
-                                                    </Avatar>
-                                                    {/* สถานะ Online (จุดสีเขียว) */}
-                                                    <span className="absolute bottom-0 right-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
-                                                </div>
-
-                                                <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                                                    <span className="truncate font-semibold font-[k-medium] text-[13px] flex items-center gap-1.5">
-                                                        <span suppressHydrationWarning>{user?.last_name ?? "กำลังโหลด..."}</span>
-                                                    </span>
-                                                    <span suppressHydrationWarning className="truncate text-xs font-[k-regular] text-gray-500">
-                                                        {user?.username ?? "กำลังโหลด..."}
-                                                    </span>
-                                                </div>
-
-                                                <ChevronsUpDown className="ml-auto size-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                                            </SidebarMenuButton>
-                                        }
-                                    />
-
-                                    {/* เมนูเมื่อกดที่ Footer Profile */}
-                                    <DropdownMenuContent
-                                        className="w-64 rounded-lg p-2"
-                                        side="top"
-                                        align="start"
-                                        sideOffset={8}
-                                    >
-                                        <div className="flex items-center gap-3 p-2">
-                                            <Avatar className="size-10 rounded-lg border">
-                                                <AvatarImage src={user?.avatar} alt={user?.name} />
-                                                <AvatarFallback suppressHydrationWarning className="rounded-lg bg-primary/10 text-primary font-[k-medium]">
-                                                    {user?.initials || user?.username?.slice(0, 2).toUpperCase() || "LI"}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                            <div className="grid flex-1 text-left text-sm leading-tight">
-                                                <span suppressHydrationWarning className="font-semibold font-[k-medium] text-[14px]">
-                                                    {user?.last_name ?? "กำลังโหลด..."}
-                                                </span>
-                                                <span suppressHydrationWarning className="text-xs text-muted-foreground font-[k-regular]">
-                                                    {user?.username ?? ""}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <DropdownMenuSeparator />
-
-                                        <DropdownMenuItem
-                                            onClick={() => {
-
-                                                const logoutPromise = new Promise<string>((resolve) => {
-                                                    setTimeout(() => {
-
-                                                        localStorage.removeItem('token')
-
-                                                        resolve("ออกจากระบบเรียบร้อยแล้ว")
-
-                                                        router.replace("/login")
-                                                    }, 1000)
-                                                })
-
-                                                toast.promise(logoutPromise, {
-                                                    loading: "กำลังออกจากระบบ...",
-                                                    success: (msg: string) => msg,
-                                                    error: () => "ไม่สามารถออกจากระบบได้",
-                                                    position: "bottom-right",
-                                                })
-
-
-
-                                            }}
-                                            variant="destructive"
-                                            className="cursor-pointer font-[k-medium] text-sm text-destructive"
-                                        >
-                                            <LogOut className="mr-2 size-4" />
-                                            <span>ออกจากระบบ</span>
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </SidebarMenuItem>
-                        </SidebarMenu>
-                    </SidebarFooter>
-
-                    {/* รางด้านข้างสำหรับกดหรือลากเพื่อย่อ-ขยาย (SidebarRail) */}
-                    <SidebarRail />
-                </Sidebar>
+                {/* Sidebar ใช้ Component เดียวกันระหว่างหน้า Catalog และ History */}
+                <CatalogSidebar
+                    activeKey={activeMenu === "midnight-rules" ? "midnight-rules" : "catalog"}
+                    user={user}
+                    onSelectCatalog={() => {
+                        setActiveMenu("catalog-new")
+                        setIsCatalogSubMenuOpen((prev) => !prev)
+                    }}
+                    onSelectMidnightRules={() => setActiveMenu("midnight-rules")}
+                />
 
                 {/* ส่วนเนื้อหาหลัก (Main Content Area) */}
                 <SidebarInset className="flex flex-1 flex-col overflow-x-hidden">
@@ -1338,7 +1170,9 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                                         ? "หมวดหมู่ (DDC)"
                                                         : activeMenu === "history"
                                                             ? "ประวัติการทำงาน"
-                                                            : "การตั้งค่า"}
+                                                            : activeMenu === "midnight-rules"
+                                                                ? "กฎการลงหนังสือหลังเที่ยงคืน"
+                                                                : "การตั้งค่า"}
                                 </span>
                             </div>
 
@@ -1366,7 +1200,31 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
 
                     {/* Main Dashboard / Catalog Content */}
                     <main className="flex-1 p-4 md:p-6">
-                        <div className="mx-auto max-w-6xl space-y-6">
+                        {activeMenu === "midnight-rules" ? (
+                            <div className="mx-auto max-w-6xl space-y-6">
+                                <div className="flex flex-col gap-2 rounded-xl border bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-transparent p-5">
+                                    <div className="flex items-center gap-2">
+                                        <Moon className="size-5 text-indigo-600 dark:text-indigo-400" />
+                                        <h2 className="font-[k-medium] text-lg md:text-xl text-foreground">
+                                            กฎการลงหนังสือหลังเที่ยงคืน
+                                        </h2>
+                                    </div>
+                                    <p className="font-[k-light] text-sm text-muted-foreground">
+                                        คู่มือและข้อปฏิบัติสำหรับการลงรายการทรัพยากรสารสนเทศในช่วงเวลาหลังเที่ยงคืน (พื้นที่สำหรับแสดงรูป Infographic ขนาดใหญ่)
+                                    </p>
+                                </div>
+
+                                {/* รูป Infographic กฎการลงหนังสือหลังเที่ยงคืน */}
+                                <div className="overflow-hidden rounded-2xl border bg-card p-3 md:p-5 shadow-xs">
+                                    <img
+                                        src="/infographic/info.webp"
+                                        alt="กฎการลงหนังสือหลังเที่ยงคืน"
+                                        className="w-full h-auto rounded-xl object-contain mx-auto"
+                                    />
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="mx-auto max-w-6xl space-y-6">
                             {/* Welcome Banner */}
                             <div className="flex flex-col gap-2 rounded-xl border bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent p-5">
                                 <div className="flex items-center gap-2">
@@ -1778,6 +1636,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                 )}
                             </div>
                         </div>
+                        )}
                     </main>
                 </SidebarInset>
             </div>

@@ -325,6 +325,19 @@ export class PlayBook {
         return data.data
     }
 
+    public lookupBorrowBook = async (barcode: string) => {
+        let token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+        let headers: any = {}
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`
+        }
+        let data = await axios.get(`${endpoint}/borrow/lookup`, {
+            params: { barcode },
+            headers,
+        })
+        return data.data
+    }
+
     public borrowBook = async (payload: { mbrid: number; copyBarcode: string }) => {
         let token = typeof window !== "undefined" ? localStorage.getItem("token") : null
         let headers: any = {}

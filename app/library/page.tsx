@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useEffect, useState, useCallback, useRef, useMemo } from "react"
-import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { jwtDecode } from "jwt-decode"
@@ -39,16 +38,7 @@ import {
     Layers,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-
-const BookModel3D = dynamic(
-    () => import("@/components/BookModel3D").then((m) => m.BookModel3D),
-    { ssr: false }
-)
-
-const WandModel3D = dynamic(
-    () => import("@/components/BookModel3D").then((m) => m.WandModel3D),
-    { ssr: false }
-)
+import { LazyImage } from "@/components/LazyImage"
 
 interface StaffTokenPayload {
     userid: number
@@ -428,14 +418,10 @@ function BookCarouselSection({
                                 >
                                     {/* Cover Image */}
                                     <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#f2f2f7] mb-2">
-                                        <img
+                                        <LazyImage
                                             src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
-                                            onError={(e) => {
-                                                e.currentTarget.onerror = null
-                                                e.currentTarget.src = "/cover.png"
-                                            }}
                                             alt={book.title || "ปกหนังสือ"}
-                                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
+                                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-[opacity,transform] duration-500 ease-out"
                                         />
                                         {showBorrowCount && typeof book.borrowCount === "number" && book.borrowCount > 0 && (
                                             <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-amber-500/95 backdrop-blur-md text-[9px] font-[k-medium] text-white shadow-xs inline-flex items-center gap-0.5">
@@ -521,12 +507,16 @@ export default function LibraryPage() {
 
     // Guide Modal State (opened when clicking 3D Book Model)
     const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false)
-    const bookPointerDownRef = useRef<{ x: number; y: number } | null>(null)
 
     // Detail Modal State
     const [selectedBook, setSelectedBook] = useState<BookItem | null>(null)
     const [bookDetail, setBookDetail] = useState<BookDetail | null>(null)
     const [detailLoading, setDetailLoading] = useState<boolean>(false)
+    const [quickBorrowCopy, setQuickBorrowCopy] = useState<BookCopy | null>(null)
+    const [quickMemberBarcode, setQuickMemberBarcode] = useState<string>("")
+    const [quickBorrowLoading, setQuickBorrowLoading] = useState<boolean>(false)
+    const [quickBorrowError, setQuickBorrowError] = useState<string>("")
+    const quickMemberInputRef = useRef<HTMLInputElement>(null)
 
     // Staff Auth State
     const [staffUser, setStaffUser] = useState<StaffTokenPayload | null>(null)
@@ -540,6 +530,7 @@ export default function LibraryPage() {
 
     const [bookBarcodeInput, setBookBarcodeInput] = useState<string>("")
     const [borrowLoading, setBorrowLoading] = useState<boolean>(false)
+    const [borrowConfirmLoading, setBorrowConfirmLoading] = useState<boolean>(false)
     const [borrowError, setBorrowError] = useState<string>("")
     const [sessionBorrows, setSessionBorrows] = useState<SessionBorrowedItem[]>([])
 
@@ -750,6 +741,9 @@ export default function LibraryPage() {
     const handleOpenBook = async (book: BookItem) => {
         setSelectedBook(book)
         setBookDetail(null)
+        setQuickBorrowCopy(null)
+        setQuickMemberBarcode("")
+        setQuickBorrowError("")
         setDetailLoading(true)
         try {
             const playbook = new PlayBook()
@@ -768,6 +762,83 @@ export default function LibraryPage() {
     const detailCopies = bookDetail?.copies || selectedBook?.copies || []
     const detailAvailableCount = detailCopies.filter((c) => c.status_cd.trim() === "in").length
 
+    useEffect(() => {
+        if (!quickBorrowCopy) return
+        const timer = setTimeout(() => {
+            quickMemberInputRef.current?.focus()
+        }, 60)
+        return () => clearTimeout(timer)
+    }, [quickBorrowCopy])
+
+    const handleQuickBorrowSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault()
+        if (!staffUser || !quickBorrowCopy || !activeDetail || quickBorrowLoading) return
+
+        const scanned = quickMemberBarcode.trim()
+        if (!scanned) {
+            quickMemberInputRef.current?.focus()
+            return
+        }
+
+        setQuickBorrowLoading(true)
+        setQuickBorrowError("")
+        try {
+            const playbook = new PlayBook()
+            const memberRes = await playbook.getMemberByBarcode(scanned)
+            if (!memberRes?.success || !memberRes?.member) {
+                const msg = memberRes?.message || `ไม่พบสมาชิกบาร์โค้ด "${scanned}"`
+                setQuickBorrowError(msg)
+                setQuickMemberBarcode("")
+                toast.error(msg)
+                return
+            }
+
+            const member: BorrowMemberInfo = memberRes.member
+            const borrowRes = await playbook.borrowBook({
+                mbrid: member.mbrid,
+                copyBarcode: quickBorrowCopy.barcode_nmbr,
+            })
+
+            if (borrowRes?.success && borrowRes?.borrow) {
+                const borrowed: SessionBorrowedItem = borrowRes.borrow
+                toast.success(
+                    `ยืม "${borrowed.title}" (ฉบับที่ ${quickBorrowCopy.copyid}) ให้ ${member.fullName} สำเร็จ • กำหนดคืน ${borrowed.due_back_dt}`
+                )
+                setQuickBorrowCopy(null)
+                setQuickMemberBarcode("")
+                setQuickBorrowError("")
+
+                try {
+                    const detailRes = await playbook.getBook(activeDetail.bibid)
+                    if (detailRes?.success && detailRes?.data) {
+                        setBookDetail(detailRes.data)
+                    }
+                } catch {
+                    // Ignore secondary refresh error
+                }
+                fetchHighlights()
+                fetchBooks()
+            } else {
+                const msg = borrowRes?.message || "ไม่สามารถทำรายการยืมหนังสือเล่มนี้ได้"
+                setQuickBorrowError(msg)
+                setQuickMemberBarcode("")
+                toast.error(msg)
+            }
+        } catch (err: any) {
+            const msg =
+                err?.response?.data?.message ||
+                `ไม่สามารถทำรายการยืมด้วยบาร์โค้ด "${scanned}" ได้`
+            setQuickBorrowError(msg)
+            setQuickMemberBarcode("")
+            toast.error(msg)
+        } finally {
+            setQuickBorrowLoading(false)
+            setTimeout(() => {
+                quickMemberInputRef.current?.focus()
+            }, 30)
+        }
+    }
+
     // รีเซ็ตสถานะการยืมเมื่อเปิด Modal ใหม่ หรือเปลี่ยนผู้ยืม
     const resetBorrowSession = useCallback(() => {
         setMemberBarcodeInput("")
@@ -777,6 +848,7 @@ export default function LibraryPage() {
         setBookBarcodeInput("")
         setBorrowError("")
         setBorrowLoading(false)
+        setBorrowConfirmLoading(false)
         setSessionBorrows([])
     }, [])
 
@@ -789,13 +861,73 @@ export default function LibraryPage() {
         setIsBorrowOpen(true)
     }
 
-    const handleFinishBorrowModal = () => {
-        const hadBorrows = sessionBorrows.length > 0
+    const handleCloseBorrowModal = () => {
+        if (borrowConfirmLoading) return
         setIsBorrowOpen(false)
         resetBorrowSession()
-        if (hadBorrows) {
+    }
+
+    const handleRemovePendingBorrow = (barcode: string) => {
+        if (borrowConfirmLoading) return
+        setSessionBorrows((prev) => prev.filter((item) => item.barcode_nmbr !== barcode))
+    }
+
+    const handleFinishBorrowModal = async () => {
+        if (!borrowMember || sessionBorrows.length === 0) {
+            handleCloseBorrowModal()
+            return
+        }
+        if (borrowConfirmLoading) return
+
+        setBorrowConfirmLoading(true)
+        setBorrowError("")
+        const playbook = new PlayBook()
+        const itemsToBorrow = [...sessionBorrows].reverse()
+        const failedItems: SessionBorrowedItem[] = []
+        let successCount = 0
+        let firstErrorMsg = ""
+
+        for (const item of itemsToBorrow) {
+            try {
+                const res = await playbook.borrowBook({
+                    mbrid: borrowMember.mbrid,
+                    copyBarcode: item.barcode_nmbr,
+                })
+                if (res?.success && res?.borrow) {
+                    successCount += 1
+                } else {
+                    failedItems.push(item)
+                    if (!firstErrorMsg) {
+                        firstErrorMsg = res?.message || `ไม่สามารถยืม "${item.title}" ได้`
+                    }
+                }
+            } catch (err: any) {
+                failedItems.push(item)
+                if (!firstErrorMsg) {
+                    firstErrorMsg =
+                        err?.response?.data?.message || `ไม่สามารถยืม "${item.title}" ได้`
+                }
+            }
+        }
+
+        setBorrowConfirmLoading(false)
+
+        if (successCount > 0) {
             fetchHighlights()
             fetchBooks()
+        }
+
+        if (failedItems.length === 0) {
+            toast.success(`ยืมหนังสือให้ ${borrowMember.fullName} สำเร็จ ${successCount} เล่ม`)
+            setIsBorrowOpen(false)
+            resetBorrowSession()
+        } else {
+            if (successCount > 0) {
+                toast.success(`ยืมสำเร็จ ${successCount} เล่ม`)
+            }
+            toast.error(firstErrorMsg || `มี ${failedItems.length} เล่มที่ไม่สามารถยืมได้`)
+            setBorrowError(firstErrorMsg)
+            setSessionBorrows(failedItems.reverse())
         }
     }
 
@@ -874,10 +1006,10 @@ export default function LibraryPage() {
         }
     }
 
-    // Step 2: ยิงบาร์โค้ดหนังสือ -> เปลี่ยน biblio_copy.status_cd = 'out', due_back_dt, mbrid, staff_id
+    // Step 2: ยิงบาร์โค้ดหนังสือ -> ตรวจสอบความพร้อมและพักไว้ในรายการ (ยังไม่ยืมจนกว่าจะกดเสร็จสิ้น)
     const handleBookScanSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        if (!borrowMember || borrowLoading) return
+        if (!borrowMember || borrowLoading || borrowConfirmLoading) return
 
         const scannedCopy = bookBarcodeInput.trim()
         if (!scannedCopy) {
@@ -885,41 +1017,48 @@ export default function LibraryPage() {
             return
         }
 
+        if (sessionBorrows.some((item) => item.barcode_nmbr === scannedCopy)) {
+            const msg = `บาร์โค้ด "${scannedCopy}" อยู่ในรายการรอยืมแล้ว`
+            setBorrowError(msg)
+            setBookBarcodeInput("")
+            toast.error(msg)
+            setTimeout(() => bookInputRef.current?.focus(), 30)
+            return
+        }
+
         setBorrowLoading(true)
         setBorrowError("")
         try {
             const playbook = new PlayBook()
-            const res = await playbook.borrowBook({
-                mbrid: borrowMember.mbrid,
-                copyBarcode: scannedCopy,
-            })
+            const res = await playbook.lookupBorrowBook(scannedCopy)
 
-            if (res?.success && res?.borrow) {
-                const borrowed: SessionBorrowedItem = res.borrow
-                setSessionBorrows((prev) => [borrowed, ...prev])
-                setBorrowMember((prev) =>
-                    prev
-                        ? {
-                              ...prev,
-                              activeBorrowCount:
-                                  typeof borrowed.activeBorrowCount === "number"
-                                      ? borrowed.activeBorrowCount
-                                      : prev.activeBorrowCount + 1,
-                          }
-                        : prev
-                )
+            if (res?.success && res?.item) {
+                const pendingItem: SessionBorrowedItem = {
+                    bibid: res.item.bibid,
+                    copyid: res.item.copyid,
+                    barcode_nmbr: res.item.barcode_nmbr,
+                    title: res.item.title,
+                    author: res.item.author,
+                    collectionName: res.item.collectionName,
+                    days_due_back: res.item.days_due_back,
+                    status_cd: res.item.status_cd,
+                    statusDescription: res.item.statusDescription,
+                    status_begin_dt: res.item.status_begin_dt,
+                    due_back_dt: res.item.due_back_dt,
+                    mbrid: borrowMember.mbrid,
+                    staff_id: Number(staffUser?.userid || 0),
+                }
+                setSessionBorrows((prev) => [pendingItem, ...prev])
                 setBookBarcodeInput("")
-                toast.success(`ยืม "${borrowed.title}" สำเร็จ • กำหนดคืน ${borrowed.due_back_dt}`)
-                fetchHighlights()
-                fetchBooks()
+                toast.success(`เพิ่ม "${pendingItem.title}" เข้ารายการรอยืมแล้ว`)
             } else {
-                const msg = res?.message || "ไม่สามารถทำรายการยืมหนังสือเล่มนี้ได้"
+                const msg = res?.message || "ไม่สามารถเพิ่มหนังสือเล่มนี้ได้"
                 setBorrowError(msg)
                 setBookBarcodeInput("")
                 toast.error(msg)
             }
         } catch (err: any) {
-            const msg = err?.response?.data?.message || "ไม่สามารถทำรายการยืมหนังสือเล่มนี้ได้"
+            const msg = err?.response?.data?.message || "ไม่สามารถตรวจสอบบาร์โค้ดหนังสือได้"
             setBorrowError(msg)
             setBookBarcodeInput("")
             toast.error(msg)
@@ -1100,7 +1239,7 @@ export default function LibraryPage() {
             <Toaster position="top-center" richColors />
 
             {/* Dynamic Island Floating Header (White Frosted Glass) */}
-            <header className="sticky top-3 pt-[env(safe-area-inset-top)] z-30 flex justify-center px-3 sm:px-4 pointer-events-none">
+            <header className="sticky top-0 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:pt-[calc(1.5rem+env(safe-area-inset-top))] z-30 flex justify-center px-3 sm:px-4 pointer-events-none">
                 <motion.div
                     initial={{ y: -24, opacity: 0, scale: 0.96 }}
                     animate={{ y: 0, opacity: 1, scale: 1 }}
@@ -1341,15 +1480,11 @@ export default function LibraryPage() {
                                                     )}
                                                 >
                                                     <div className="w-9 h-12 rounded-lg overflow-hidden bg-[#f2f2f7] shrink-0 border border-black/[0.06]">
-                                                        <img
+                                                        <LazyImage
                                                             src={resolveBookCoverUrl(
                                                                 book.has_cover,
                                                                 book.cover_path
                                                             )}
-                                                            onError={(e) => {
-                                                                e.currentTarget.onerror = null
-                                                                e.currentTarget.src = "/cover.png"
-                                                            }}
                                                             alt={book.title || "ปกหนังสือ"}
                                                             className="w-full h-full object-cover"
                                                         />
@@ -1483,14 +1618,10 @@ export default function LibraryPage() {
                                             className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] transition-shadow duration-300 cursor-pointer flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                                         >
                                             <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#f2f2f7] mb-2.5">
-                                                <img
+                                                <LazyImage
                                                     src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
-                                                    onError={(e) => {
-                                                        e.currentTarget.onerror = null
-                                                        e.currentTarget.src = "/cover.png"
-                                                    }}
                                                     alt={book.title || "ปกหนังสือ"}
-                                                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
+                                                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-[opacity,transform] duration-500 ease-out"
                                                 />
                                                 {callNo !== "-" && (
                                                     <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-mono font-medium text-[#1d1d1f] shadow-xs">
@@ -1642,14 +1773,10 @@ export default function LibraryPage() {
                                                 className="w-full text-left group flex gap-4 sm:gap-5 items-start cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 rounded-2xl"
                                             >
                                                 <div className="w-28 sm:w-32 aspect-[4/5] rounded-2xl overflow-hidden bg-[#f2f2f7] shrink-0 shadow-[0_8px_22px_rgba(0,0,0,0.12)] border border-black/[0.06]">
-                                                    <img
+                                                    <LazyImage
                                                         src={resolveBookCoverUrl(featuredBook.has_cover, featuredBook.cover_path)}
-                                                        onError={(e) => {
-                                                            e.currentTarget.onerror = null
-                                                            e.currentTarget.src = "/cover.png"
-                                                        }}
                                                         alt={featuredBook.title || "หนังสือแนะนำ"}
-                                                        className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+                                                        className="w-full h-full object-cover group-hover:scale-[1.04] transition-[opacity,transform] duration-500 ease-out"
                                                     />
                                                 </div>
                                                 <div className="flex-1 min-w-0 py-0.5 space-y-2">
@@ -1694,14 +1821,10 @@ export default function LibraryPage() {
                                                             className="group flex items-center gap-2 p-1.5 rounded-xl hover:bg-[#f5f5f7] text-left transition-colors cursor-pointer min-w-0"
                                                         >
                                                             <div className="w-9 h-12 rounded-lg overflow-hidden bg-[#f2f2f7] shrink-0 border border-black/[0.05]">
-                                                                <img
+                                                                <LazyImage
                                                                     src={resolveBookCoverUrl(mini.has_cover, mini.cover_path)}
-                                                                    onError={(e) => {
-                                                                        e.currentTarget.onerror = null
-                                                                        e.currentTarget.src = "/cover.png"
-                                                                    }}
                                                                     alt={mini.title || "ปกหนังสือ"}
-                                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                                    className="w-full h-full object-cover group-hover:scale-105 transition-[opacity,transform] duration-300"
                                                                 />
                                                             </div>
                                                             <div className="min-w-0">
@@ -1791,14 +1914,10 @@ export default function LibraryPage() {
                                             className="lg:col-span-5 group text-left rounded-3xl bg-white border border-black/[0.06] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer flex gap-4 sm:gap-5 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                                         >
                                             <div className="relative w-28 sm:w-32 aspect-[4/5] rounded-2xl overflow-hidden bg-[#f2f2f7] shrink-0 shadow-[0_6px_18px_rgba(0,0,0,0.1)]">
-                                                <img
+                                                <LazyImage
                                                     src={resolveBookCoverUrl(topPopularLead.has_cover, topPopularLead.cover_path)}
-                                                    onError={(e) => {
-                                                        e.currentTarget.onerror = null
-                                                        e.currentTarget.src = "/cover.png"
-                                                    }}
                                                     alt={topPopularLead.title || "ปกหนังสือ"}
-                                                    className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
+                                                    className="w-full h-full object-cover group-hover:scale-[1.04] transition-[opacity,transform] duration-500 ease-out"
                                                 />
                                                 <span className="absolute top-2 left-2 size-7 rounded-full bg-[#1d1d1f] text-white text-xs font-[k-medium] tabular-nums flex items-center justify-center shadow-sm">
                                                     1
@@ -1850,14 +1969,10 @@ export default function LibraryPage() {
                                                         className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_12px_26px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer flex items-center gap-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                                                     >
                                                         <div className="relative w-16 aspect-[4/5] rounded-xl overflow-hidden bg-[#f2f2f7] shrink-0 border border-black/[0.05]">
-                                                            <img
+                                                            <LazyImage
                                                                 src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
-                                                                onError={(e) => {
-                                                                    e.currentTarget.onerror = null
-                                                                    e.currentTarget.src = "/cover.png"
-                                                                }}
                                                                 alt={book.title || "ปกหนังสือ"}
-                                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                                className="w-full h-full object-cover group-hover:scale-105 transition-[opacity,transform] duration-300"
                                                             />
                                                             <span className="absolute top-1 left-1 size-5 rounded-full bg-white/95 text-[#1d1d1f] text-[10px] font-[k-medium] tabular-nums flex items-center justify-center shadow-xs">
                                                                 {idx + 2}
@@ -1906,12 +2021,8 @@ export default function LibraryPage() {
                                                             {idx + 6}
                                                         </span>
                                                         <div className="w-11 h-14 rounded-lg overflow-hidden bg-[#f2f2f7] shrink-0 border border-black/[0.05]">
-                                                            <img
+                                                            <LazyImage
                                                                 src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
-                                                                onError={(e) => {
-                                                                    e.currentTarget.onerror = null
-                                                                    e.currentTarget.src = "/cover.png"
-                                                                }}
                                                                 alt={book.title || "ปกหนังสือ"}
                                                                 className="w-full h-full object-cover"
                                                             />
@@ -2045,14 +2156,10 @@ export default function LibraryPage() {
                                                 className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] hover:-translate-y-1 active:scale-[0.98] transition-[transform,box-shadow] duration-300 ease-out cursor-pointer flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                                             >
                                                 <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#f2f2f7] mb-2.5">
-                                                    <img
+                                                    <LazyImage
                                                         src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
-                                                        onError={(e) => {
-                                                            e.currentTarget.onerror = null
-                                                            e.currentTarget.src = "/cover.png"
-                                                        }}
                                                         alt={book.title || "ปกหนังสือ"}
-                                                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
+                                                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-[opacity,transform] duration-500 ease-out"
                                                     />
                                                     {callNo !== "-" && (
                                                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-mono font-medium text-[#1d1d1f] shadow-xs">
@@ -2105,6 +2212,9 @@ export default function LibraryPage() {
                     if (!open) {
                         setSelectedBook(null)
                         setBookDetail(null)
+                        setQuickBorrowCopy(null)
+                        setQuickMemberBarcode("")
+                        setQuickBorrowError("")
                     }
                 }}
             >
@@ -2114,15 +2224,11 @@ export default function LibraryPage() {
                             {/* Top Book Overview */}
                             <div className="flex flex-col sm:flex-row gap-5 pr-6">
                                 <div className="w-32 sm:w-36 aspect-[3/4] rounded-2xl overflow-hidden bg-[#f2f2f7] shrink-0 mx-auto sm:mx-0 shadow-sm border border-black/[0.05]">
-                                    <img
+                                    <LazyImage
                                         src={resolveBookCoverUrl(
                                             bookDetail?.has_cover ?? selectedBook?.has_cover,
                                             bookDetail?.cover_path ?? selectedBook?.cover_path
                                         )}
-                                        onError={(e) => {
-                                            e.currentTarget.onerror = null
-                                            e.currentTarget.src = "/cover.png"
-                                        }}
                                         alt={activeDetail.title || "ปกหนังสือ"}
                                         className="w-full h-full object-cover"
                                     />
@@ -2227,6 +2333,7 @@ export default function LibraryPage() {
                                     <div className="divide-y divide-black/[0.06] rounded-2xl border border-black/[0.06] overflow-hidden bg-white">
                                         {detailCopies.map((copy, idx) => {
                                             const isAvailable = copy.status_cd.trim() === "in"
+                                            const isSelectedForBorrow = quickBorrowCopy?.copyid === copy.copyid
                                             const dueStr = copy.due_back_dt
                                                 ? String(copy.due_back_dt).slice(0, 10)
                                                 : null
@@ -2236,7 +2343,12 @@ export default function LibraryPage() {
                                                     initial={{ opacity: 0, x: -6 }}
                                                     animate={{ opacity: 1, x: 0 }}
                                                     transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.25) }}
-                                                    className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-[#f5f5f7]/60 transition-colors"
+                                                    className={cn(
+                                                        "px-4 py-3 flex items-center justify-between gap-3 text-xs transition-colors",
+                                                        isSelectedForBorrow
+                                                            ? "bg-blue-50/80"
+                                                            : "hover:bg-[#f5f5f7]/60"
+                                                    )}
                                                 >
                                                     <div className="flex items-center gap-3 min-w-0">
                                                         <span className="px-2 py-0.5 rounded-md bg-[#f5f5f7] font-mono font-medium text-[#1d1d1f] shrink-0">
@@ -2275,12 +2387,109 @@ export default function LibraryPage() {
                                                             />
                                                             {isAvailable ? "อยู่บนชั้น" : "ถูกยืม"}
                                                         </span>
+                                                        {staffUser && isAvailable && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setQuickBorrowCopy(copy)
+                                                                    setQuickMemberBarcode("")
+                                                                    setQuickBorrowError("")
+                                                                }}
+                                                                className={cn(
+                                                                    "h-7 px-3 rounded-full font-[k-medium] text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0",
+                                                                    isSelectedForBorrow
+                                                                        ? "bg-blue-600 text-white"
+                                                                        : "bg-[#1d1d1f] text-white hover:bg-[#1d1d1f]/85"
+                                                                )}
+                                                            >
+                                                                <BookCheck className="size-3" />
+                                                                <span>{isSelectedForBorrow ? "กำลังยืม" : "ยืม"}</span>
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </motion.div>
                                             )
                                         })}
                                     </div>
                                 )}
+
+                                {/* Quick Borrow Student Barcode Scanner (inline inside Book Detail Modal) */}
+                                <AnimatePresence>
+                                    {staffUser && quickBorrowCopy && (
+                                        <motion.form
+                                            initial={{ opacity: 0, y: 8 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, y: 6 }}
+                                            transition={{ duration: 0.2 }}
+                                            onSubmit={handleQuickBorrowSubmit}
+                                            className="rounded-2xl border border-blue-500/25 bg-blue-50/50 p-4 space-y-3"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 flex-wrap text-xs">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-600 text-white font-[k-medium]">
+                                                        <BookCheck className="size-3.5" />
+                                                        <span>ยืมฉบับที่ {quickBorrowCopy.copyid}</span>
+                                                    </span>
+                                                    <span className="inline-flex items-center gap-1 font-mono text-[#1d1d1f] font-medium">
+                                                        <Barcode className="size-3.5 text-[#6e6e73]" />
+                                                        {quickBorrowCopy.barcode_nmbr}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setQuickBorrowCopy(null)
+                                                        setQuickMemberBarcode("")
+                                                        setQuickBorrowError("")
+                                                    }}
+                                                    className="text-xs font-[k-regular] text-[#6e6e73] hover:text-[#1d1d1f] cursor-pointer px-2 py-1 rounded-lg hover:bg-black/[0.05] transition-colors"
+                                                >
+                                                    ยกเลิก
+                                                </button>
+                                            </div>
+
+                                            <div className="flex flex-col sm:flex-row gap-2">
+                                                <div className="relative flex-1">
+                                                    <Barcode className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#6e6e73] pointer-events-none" />
+                                                    <input
+                                                        ref={quickMemberInputRef}
+                                                        type="text"
+                                                        value={quickMemberBarcode}
+                                                        onChange={(e) => setQuickMemberBarcode(e.target.value)}
+                                                        placeholder="สแกนหรือกรอกบาร์โค้ดนักเรียน..."
+                                                        disabled={quickBorrowLoading}
+                                                        autoComplete="off"
+                                                        className="w-full h-10 pl-10 pr-3 rounded-xl bg-white border border-black/10 text-sm font-[k-regular] text-[#1d1d1f] placeholder:text-[#86868b] outline-none focus:ring-2 focus:ring-blue-600/40 focus:border-blue-600 transition-all"
+                                                    />
+                                                </div>
+                                                <button
+                                                    type="submit"
+                                                    disabled={quickBorrowLoading}
+                                                    className="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-[k-medium] text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0"
+                                                >
+                                                    {quickBorrowLoading ? (
+                                                        <>
+                                                            <Loader2 className="size-4 animate-spin" />
+                                                            <span>กำลังบันทึก...</span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <CheckCircle2 className="size-4" />
+                                                            <span>ยืนยันการยืม</span>
+                                                        </>
+                                                    )}
+                                                </button>
+                                            </div>
+
+                                            {quickBorrowError && (
+                                                <div className="flex items-center gap-1.5 text-xs text-red-600 font-[k-regular]">
+                                                    <AlertCircle className="size-3.5 shrink-0" />
+                                                    <span>{quickBorrowError}</span>
+                                                </div>
+                                            )}
+                                        </motion.form>
+                                    )}
+                                </AnimatePresence>
                             </div>
                         </div>
                     )}
@@ -2292,7 +2501,7 @@ export default function LibraryPage() {
                 open={isBorrowOpen}
                 onOpenChange={(open) => {
                     if (!open) {
-                        handleFinishBorrowModal()
+                        handleCloseBorrowModal()
                     } else {
                         setIsBorrowOpen(true)
                     }
@@ -2422,10 +2631,10 @@ export default function LibraryPage() {
                                         </div>
                                         <button
                                             type="submit"
-                                            disabled={borrowLoading || !bookBarcodeInput.trim()}
+                                            disabled={borrowLoading || borrowConfirmLoading || !bookBarcodeInput.trim()}
                                             className="h-11 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-[k-medium] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                                         >
-                                            {borrowLoading ? <Loader2 className="size-4 animate-spin" /> : "ยืม"}
+                                            {borrowLoading ? <Loader2 className="size-4 animate-spin" /> : "เพิ่ม"}
                                         </button>
                                     </div>
 
@@ -2457,9 +2666,20 @@ export default function LibraryPage() {
                                                         {item.barcode_nmbr}
                                                     </p>
                                                 </div>
-                                                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-mono text-[11px] shrink-0">
-                                                    คืน {item.due_back_dt}
-                                                </span>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-mono text-[11px]">
+                                                        คืน {item.due_back_dt}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRemovePendingBorrow(item.barcode_nmbr)}
+                                                        disabled={borrowConfirmLoading}
+                                                        aria-label={`นำ ${item.title} ออกจากรายการ`}
+                                                        className="size-6 rounded-full hover:bg-red-50 text-[#86868b] hover:text-red-600 flex items-center justify-center cursor-pointer transition-colors"
+                                                    >
+                                                        <Trash2 className="size-3.5" />
+                                                    </button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -2470,14 +2690,24 @@ export default function LibraryPage() {
                                     <button
                                         type="button"
                                         onClick={handleFinishBorrowModal}
-                                        className="h-10 px-5 rounded-full bg-[#1d1d1f] hover:bg-black/85 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                        disabled={borrowConfirmLoading}
+                                        className="h-10 px-5 rounded-full bg-[#1d1d1f] hover:bg-black/85 disabled:opacity-60 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                                     >
-                                        <CheckCircle2 className="size-4" />
-                                        <span>
-                                            {sessionBorrows.length > 0
-                                                ? `เสร็จสิ้น (${sessionBorrows.length})`
-                                                : "เสร็จสิ้น"}
-                                        </span>
+                                        {borrowConfirmLoading ? (
+                                            <>
+                                                <Loader2 className="size-4 animate-spin" />
+                                                <span>กำลังบันทึก...</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <CheckCircle2 className="size-4" />
+                                                <span>
+                                                    {sessionBorrows.length > 0
+                                                        ? `เสร็จสิ้น (${sessionBorrows.length})`
+                                                        : "เสร็จสิ้น"}
+                                                </span>
+                                            </>
+                                        )}
                                     </button>
                                 </div>
                             </div>
@@ -2641,95 +2871,41 @@ export default function LibraryPage() {
                 )}
             </AnimatePresence>
 
-            {/* 3D Wand Model at Bottom-Right Corner */}
-            <div className="fixed bottom-4 right-[9.75rem] sm:right-40 z-20 pointer-events-auto">
-                <WandModel3D className="w-20 h-24 sm:w-24 sm:h-28 cursor-grab active:cursor-grabbing" />
-            </div>
-
-            {/* 3D Book Model: Flies from Bottom-Right to Center & Enlarges like Opening a Book */}
-            <motion.div
-                initial={false}
-                animate={
-                    isGuideOpen
-                        ? {
-                              right: "50%",
-                              bottom: "50%",
-                              x: "50%",
-                              y: "50%",
-                              width: "min(92vw, 780px)",
-                              height: "min(82vh, 520px)",
-                          }
-                        : {
-                              right: "1rem",
-                              bottom: "1rem",
-                              x: "0%",
-                              y: "0%",
-                              width: "8.5rem",
-                              height: "8.5rem",
-                          }
-                }
-                transition={{
-                    type: "spring",
-                    stiffness: 210,
-                    damping: 24,
-                    mass: 0.9,
-                }}
-                role={isGuideOpen ? undefined : "button"}
-                tabIndex={isGuideOpen ? undefined : 0}
-                aria-label={isGuideOpen ? undefined : "เปิดหนังสือคู่มือการใช้งาน"}
-                onKeyDown={(e) => {
-                    if (isGuideOpen) return
-                    if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault()
-                        setIsGuideOpen(true)
-                    }
-                }}
-                onPointerDown={(e) => {
-                    if (isGuideOpen) return
-                    bookPointerDownRef.current = { x: e.clientX, y: e.clientY }
-                }}
-                onPointerUp={(e) => {
-                    if (isGuideOpen) return
-                    const start = bookPointerDownRef.current
-                    bookPointerDownRef.current = null
-                    if (!start) return
-                    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) {
-                        setIsGuideOpen(true)
-                    }
-                }}
-                title={isGuideOpen ? "" : "คลิกเพื่อเปิดหนังสือคู่มือการใช้งาน"}
-                style={{ perspective: 1200 }}
-                className={cn(
-                    "fixed pointer-events-auto rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600",
-                    isGuideOpen ? "z-50" : "z-20 cursor-pointer"
-                )}
-            >
-                {/* Enlarged 3D Book Canvas (always mounted for seamless flight) */}
-                <div
-                    className={cn(
-                        "w-full h-full transition-opacity duration-300",
-                        isGuideOpen ? "pointer-events-none opacity-35 scale-105" : "opacity-100"
-                    )}
+            {/* Floating Guide Button (2D, lightweight) */}
+            {!isGuideOpen && (
+                <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.04, y: -2 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setIsGuideOpen(true)}
+                    aria-label="เปิดหนังสือคู่มือการใช้งาน"
+                    title="คลิกเพื่อเปิดหนังสือคู่มือการใช้งาน"
+                    className="fixed bottom-5 right-5 z-20 h-11 px-4 rounded-full bg-[#1d1d1f] text-white hover:bg-[#1d1d1f]/90 shadow-[0_10px_28px_rgba(0,0,0,0.18)] inline-flex items-center gap-2 font-[k-medium] text-xs sm:text-sm cursor-pointer transition-colors"
                 >
-                    <BookModel3D isOpen={isGuideOpen} className="w-full h-full" />
-                </div>
+                    <BookOpen className="size-4" />
+                    <span>คู่มือการใช้งาน</span>
+                </motion.button>
+            )}
 
-                {/* Open Book 2-Page Reading Spread */}
-                <AnimatePresence>
-                    {isGuideOpen && (
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.72, rotateX: 14 }}
-                            animate={{ opacity: 1, scale: 1, rotateX: 0 }}
-                            exit={{ opacity: 0, scale: 0.78, rotateX: 10 }}
-                            transition={{
-                                delay: 0.16,
-                                type: "spring",
-                                stiffness: 260,
-                                damping: 24,
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            className="absolute inset-0 rounded-[26px] bg-[#fcfaf5] text-[#1d1d1f] border border-amber-900/15 shadow-[0_30px_90px_rgba(0,0,0,0.35)] overflow-y-auto sm:overflow-hidden flex flex-col sm:flex-row"
-                        >
+            {/* Open Book 2-Page Reading Spread */}
+            <AnimatePresence>
+                {isGuideOpen && (
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.92, y: 16 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.94, y: 12 }}
+                        transition={{
+                            type: "spring",
+                            stiffness: 280,
+                            damping: 26,
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            width: "min(92vw, 780px)",
+                            height: "min(82vh, 520px)",
+                        }}
+                        className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 rounded-[26px] bg-[#fcfaf5] text-[#1d1d1f] border border-amber-900/15 shadow-[0_30px_90px_rgba(0,0,0,0.35)] overflow-y-auto sm:overflow-hidden flex flex-col sm:flex-row"
+                    >
                             {/* Close Button */}
                             <button
                                 type="button"
@@ -2798,7 +2974,6 @@ export default function LibraryPage() {
                         </motion.div>
                     )}
                 </AnimatePresence>
-            </motion.div>
         </div>
     )
 }

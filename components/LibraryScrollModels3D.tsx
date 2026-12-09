@@ -1,6 +1,6 @@
 'use client'
 
-import React, { Suspense, useMemo, useRef } from "react"
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Canvas, useFrame } from "@react-three/fiber"
 import { useGLTF, Environment, Lightformer } from "@react-three/drei"
 import type { MotionValue } from "framer-motion"
@@ -32,9 +32,27 @@ function useNormalizedModel(path: string, targetSize: number) {
   }, [scene, targetSize])
 }
 
-function BookshelfScrollMesh({ progress }: { progress: MotionValue<number> }) {
+function BookshelfScrollMesh({
+  progress,
+  onLoaded,
+}: {
+  progress: MotionValue<number>
+  onLoaded?: () => void
+}) {
   const { clonedScene, scale, offset } = useNormalizedModel("/models/bookshelf.glb", 2.35)
   const groupRef = useRef<THREE.Group>(null)
+  const notifiedRef = useRef(false)
+
+  useEffect(() => {
+    if (notifiedRef.current) return
+    const id = requestAnimationFrame(() => {
+      if (!notifiedRef.current) {
+        notifiedRef.current = true
+        onLoaded?.()
+      }
+    })
+    return () => cancelAnimationFrame(id)
+  }, [onLoaded])
 
   useFrame((state, delta) => {
     if (!groupRef.current) return
@@ -65,9 +83,27 @@ function BookshelfScrollMesh({ progress }: { progress: MotionValue<number> }) {
   )
 }
 
-function MacbookScrollMesh({ progress }: { progress: MotionValue<number> }) {
+function MacbookScrollMesh({
+  progress,
+  onLoaded,
+}: {
+  progress: MotionValue<number>
+  onLoaded?: () => void
+}) {
   const { clonedScene, scale, offset } = useNormalizedModel("/models/macbook.glb", 2.45)
   const groupRef = useRef<THREE.Group>(null)
+  const notifiedRef = useRef(false)
+
+  useEffect(() => {
+    if (notifiedRef.current) return
+    const id = requestAnimationFrame(() => {
+      if (!notifiedRef.current) {
+        notifiedRef.current = true
+        onLoaded?.()
+      }
+    })
+    return () => cancelAnimationFrame(id)
+  }, [onLoaded])
 
   useFrame((state, delta) => {
     if (!groupRef.current) return
@@ -105,17 +141,19 @@ export function ScrollDrivenModelCanvas({
   model,
   progress,
   className = "",
+  onLoaded,
 }: {
   model: "bookshelf" | "macbook"
   progress: MotionValue<number>
   className?: string
+  onLoaded?: () => void
 }) {
   return (
     <div className={className}>
       <Canvas
         camera={{ position: [0, 0.7, 4.4], fov: 32 }}
-        dpr={[1, 2]}
-        gl={{ alpha: true, antialias: true }}
+        dpr={[1, 1.5]}
+        gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.setClearColor(new THREE.Color(0x000000), 0)
         }}
@@ -126,11 +164,11 @@ export function ScrollDrivenModelCanvas({
 
         <Suspense fallback={null}>
           {model === "bookshelf" ? (
-            <BookshelfScrollMesh progress={progress} />
+            <BookshelfScrollMesh progress={progress} onLoaded={onLoaded} />
           ) : (
-            <MacbookScrollMesh progress={progress} />
+            <MacbookScrollMesh progress={progress} onLoaded={onLoaded} />
           )}
-          <Environment resolution={128}>
+          <Environment resolution={64}>
             <Lightformer
               intensity={2}
               color="#ffffff"
