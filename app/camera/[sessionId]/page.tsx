@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react"
 import { useParams } from "next/navigation"
 import Webcam from "react-webcam"
 import { socket } from "@/app/socket"
+import Swal from "sweetalert2"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
@@ -45,6 +46,7 @@ import {
     Clock,
     Barcode,
     Loader2,
+    Keyboard,
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { PlayBook } from "@/class/playbook.class"
@@ -90,6 +92,7 @@ const CameraPage = () => {
     const barcodePhotoInputRef = useRef<HTMLInputElement>(null)
     const [scannedBarcode, setScannedBarcode] = useState<string>("")
     const [isBarcodeScannerPaused, setIsBarcodeScannerPaused] = useState<boolean>(false)
+    const [isManualBarcodeMode, setIsManualBarcodeMode] = useState<boolean>(false)
     const [isScanningBarcodePhoto, setIsScanningBarcodePhoto] = useState<boolean>(false)
 
     // Unified Submission State
@@ -205,9 +208,9 @@ const CameraPage = () => {
         toast.success(`เก็บเลขบาร์โค้ด "${cleaned}" เรียบร้อยแล้ว`)
     }, [])
 
-    // ลูปสแกนบาร์โค้ดอัตโนมัติขณะเปิดแท็บ "barcode" และยังไม่ได้พักการสแกน
+    // ลูปสแกนบาร์โค้ดอัตโนมัติขณะเปิดแท็บ "barcode" และยังไม่ได้พักการสแกนหรือเข้าโหมดกรอกเอง
     useEffect(() => {
-        if (!isMounted || activeTab !== "barcode" || isSuccess || isBarcodeScannerPaused) return
+        if (!isMounted || activeTab !== "barcode" || isSuccess || isBarcodeScannerPaused || isManualBarcodeMode) return
 
         let active = true
         const timer = setInterval(async () => {
@@ -224,7 +227,7 @@ const CameraPage = () => {
             active = false
             clearInterval(timer)
         }
-    }, [isMounted, activeTab, isSuccess, isBarcodeScannerPaused, saveBarcodeLocally])
+    }, [isMounted, activeTab, isSuccess, isBarcodeScannerPaused, isManualBarcodeMode, saveBarcodeLocally])
 
     // กรณีกล้องส่องสดโฟกัสยาก (เช่น iOS Safari) ถ่ายรูปบาร์โค้ดให้ระบบอ่านค่ากลับมาเก็บไว้ในหน้าเว็บเท่านั้น (localOnly = true)
     const handleBarcodePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -448,6 +451,34 @@ const CameraPage = () => {
         }
     }
 
+    const handleConfirmSendAllToAI = async () => {
+        if (!capturedImage) {
+            toast.error("กรุณาถ่ายรูปข้อมูลหนังสือในแท็บแรกก่อนส่งให้ AI วิเคราะห์")
+            setActiveTab("camera")
+            return
+        }
+
+        const result = await Swal.fire({
+            title: "ตรวจสอบข้อมูล?",
+            text: "",
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: "ส่งข้อมูล",
+            cancelButtonText: "ยกเลิก",
+            customClass: {
+                popup: "rounded-2xl font-[k-regular]",
+                title: "font-[k-medium] text-lg",
+                htmlContainer: "font-[k-light] text-sm",
+                confirmButton: "font-[k-medium] rounded-xl",
+                cancelButton: "font-[k-medium] rounded-xl",
+            },
+        })
+
+        if (result.isConfirmed) {
+            await handleSendAllToAI()
+        }
+    }
+
     const handleResetAll = () => {
         setIsSuccess(false)
         setCapturedImage(null)
@@ -458,6 +489,7 @@ const CameraPage = () => {
         setCoverInfo(null)
         setScannedBarcode("")
         setIsBarcodeScannerPaused(false)
+        setIsManualBarcodeMode(false)
         setLastSentSummary(null)
         setActiveTab("camera")
     }
@@ -495,27 +527,6 @@ const CameraPage = () => {
             <Toaster position="top-center" richColors />
 
             <div className="w-full max-w-md mx-auto space-y-4">
-                {/* คำแนะนำการเตรียมข้อมูลครบ 3 ขั้นตอน */}
-                {!isSuccess && (
-                    <div className="rounded-2xl bg-white/90 dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 px-3.5 py-2.5 shadow-2xs flex items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <Sparkles className="size-4 text-purple-600 shrink-0" />
-                            <span className="font-[k-regular] text-slate-700 dark:text-zinc-300 truncate">
-                                แนะนำให้มีครบทั้ง 3 อย่าง (หน้าปกและบาร์โค้ดไม่บังคับ)
-                            </span>
-                        </div>
-                        <span
-                            className={cn(
-                                "px-2 py-0.5 rounded-full text-[11px] font-[k-medium] shrink-0",
-                                completedCount === 3
-                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                                    : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400"
-                            )}
-                        >
-                            {completedCount}/3
-                        </span>
-                    </div>
-                )}
 
                 {/* AI Thinking Trace ขณะกำลังส่งชุดข้อมูลให้ AI วิเคราะห์ */}
                 {isSending && (
@@ -751,7 +762,7 @@ const CameraPage = () => {
                                 <TabsContent value="camera" className="space-y-4 focus-visible:outline-none">
                                     <div className="flex items-center justify-between text-xs px-0.5">
                                         <span className="font-[k-medium] text-purple-700 dark:text-purple-400">
-                                            ขั้นตอนที่ 1: ถ่ายหน้าข้อมูลหนังสือ (CIP / ลิขสิทธิ์)
+                                            STEP 1 ถ่ายข้อมูล IM
                                         </span>
                                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-red-500/10 text-red-600 font-[k-medium]">
                                             จำเป็น
@@ -774,7 +785,7 @@ const CameraPage = () => {
                                                 />
                                                 <div className="absolute top-3 left-3 bg-emerald-600/90 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-xs font-[k-medium] flex items-center gap-1.5">
                                                     <Check className="size-3" />
-                                                    เก็บภาพข้อมูลสำหรับ AI แล้ว
+                                                    AI จะวิเคราะห์รูปนี้
                                                 </div>
                                                 {capturedInfo && (
                                                     <div className="absolute top-3 right-3 bg-black/75 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-xs font-[k-medium] border border-white/20">
@@ -805,7 +816,7 @@ const CameraPage = () => {
                                                     disabled={isSending}
                                                     className="w-full font-[k-medium] rounded-xl h-11 gap-1.5 bg-purple-600 hover:bg-purple-700 text-white cursor-pointer"
                                                 >
-                                                    <span>ถัดไป: หน้าปก</span>
+                                                    <span>หน้าปก</span>
                                                     <ArrowRight className="size-4" />
                                                 </Button>
                                             </div>
@@ -858,20 +869,18 @@ const CameraPage = () => {
                                                         <div className="absolute inset-0 pointer-events-none p-5 flex flex-col justify-between">
                                                             <div className="flex justify-between items-start">
                                                                 <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-[11px] text-white/90 flex items-center gap-1.5">
-                                                                    <span className="size-2 rounded-full bg-red-500 animate-pulse" />
-                                                                    ถ่ายข้อมูลสำหรับ AI
                                                                 </span>
                                                             </div>
 
-                                                            <div className="relative w-full aspect-[4/3] border-2 border-white/40 rounded-xl">
-                                                                <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-purple-400 rounded-tl" />
-                                                                <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-purple-400 rounded-tr" />
-                                                                <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-purple-400 rounded-bl" />
-                                                                <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-purple-400 rounded-br" />
+                                                            <div className="relative w-full aspect-[4/3] border-2 border-transparent rounded-xl">
+                                                                <div className="absolute -top-1 -left-0 w-4 h-4 border-t-2 border-l-2 border-green-400 rounded-tl" />
+                                                                <div className="absolute -top-1 -right-0 w-4 h-4 border-t-2 border-r-2 border-green-400 rounded-tr" />
+                                                                <div className="absolute -bottom-1 -left-0 w-4 h-4 border-b-2 border-l-2 border-green-400 rounded-bl" />
+                                                                <div className="absolute -bottom-1 -right-0 w-4 h-4 border-b-2 border-r-2 border-green-400 rounded-br" />
                                                             </div>
 
                                                             <p className="text-center text-[11px] text-white/85 bg-black/50 backdrop-blur-xs py-1 px-3 rounded-full mx-auto">
-                                                                ส่องหน้าข้อมูลทางบรรณานุกรม (CIP) ให้ตัวอักษรชัดเจน
+                                                                ส่องหน้าข้อมูล Catalog ให้ตัวอักษรชัดเจน
                                                             </p>
                                                         </div>
 
@@ -908,7 +917,7 @@ const CameraPage = () => {
                                 <TabsContent value="cover" className="space-y-4 focus-visible:outline-none">
                                     <div className="flex items-center justify-between text-xs px-0.5">
                                         <span className="font-[k-medium] text-indigo-700 dark:text-indigo-400">
-                                            ขั้นตอนที่ 2: ถ่ายรูปหน้าปกหนังสือ (แสดงบนเว็บ)
+                                            STEP 2 ถ่ายรูปหน้าปกหนังสือ
                                         </span>
                                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-muted-foreground font-[k-regular]">
                                             ไม่บังคับ
@@ -929,9 +938,9 @@ const CameraPage = () => {
                                                     alt="Captured book cover"
                                                     className="w-full h-full object-cover"
                                                 />
-                                                <div className="absolute top-3 left-3 bg-indigo-600/90 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-xs font-[k-medium] flex items-center gap-1.5">
+                                                <div className="absolute top-3 left-3 bg-green-600/90 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-xs font-[k-medium] flex items-center gap-1.5">
                                                     <Check className="size-3" />
-                                                    เก็บภาพหน้าปกแล้ว
+                                                    ใช้งานได้
                                                 </div>
                                                 {coverInfo && (
                                                     <div className="absolute top-3 right-3 bg-black/75 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-xs font-[k-medium] border border-white/20">
@@ -944,7 +953,7 @@ const CameraPage = () => {
                                                 </div>
                                             </div>
 
-                                            <div className="grid grid-cols-3 gap-2">
+                                            <div className="grid grid-cols-2 gap-2">
                                                 <Button
                                                     type="button"
                                                     variant="outline"
@@ -954,16 +963,6 @@ const CameraPage = () => {
                                                 >
                                                     <RefreshCw className="size-3.5" />
                                                     ถ่ายใหม่
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    onClick={clearCoverPhoto}
-                                                    disabled={isSending}
-                                                    className="font-[k-medium] rounded-xl h-11 gap-1 text-xs text-red-600 hover:text-red-700 cursor-pointer"
-                                                >
-                                                    <Trash2 className="size-3.5" />
-                                                    ไม่ใช้ปก
                                                 </Button>
                                                 <Button
                                                     type="button"
@@ -1009,35 +1008,6 @@ const CameraPage = () => {
                                                             }}
                                                             className="w-full h-full object-cover"
                                                         />
-
-                                                        <div className="absolute inset-0 pointer-events-none p-5 flex flex-col justify-between">
-                                                            <div className="flex justify-between items-start">
-                                                                <span className="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-[11px] text-white/90 flex items-center gap-1.5">
-                                                                    <BookImage className="size-3.5 text-indigo-400" />
-                                                                    ถ่ายรูปหน้าปกหนังสือ
-                                                                </span>
-                                                            </div>
-
-                                                            <div className="relative w-4/5 mx-auto aspect-[3/4] border-2 border-indigo-400/70 rounded-xl">
-                                                                <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-indigo-400 rounded-tl" />
-                                                                <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-indigo-400 rounded-tr" />
-                                                                <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-indigo-400 rounded-bl" />
-                                                                <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-indigo-400 rounded-br" />
-                                                            </div>
-
-                                                            <p className="text-center text-[11px] text-white/85 bg-black/50 backdrop-blur-xs py-1 px-3 rounded-full mx-auto">
-                                                                จัดวางหน้าปกหนังสือให้อยู่ในกรอบสำหรับแสดงบนหน้าเว็บ
-                                                            </p>
-                                                        </div>
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={toggleFacingMode}
-                                                            className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 backdrop-blur-sm text-white flex items-center justify-center hover:bg-black/80 active:scale-95 transition-all shadow-md"
-                                                            title="สลับกล้องหน้า/หลัง"
-                                                        >
-                                                            <SwitchCamera className="size-4" />
-                                                        </button>
                                                     </>
                                                 )}
                                             </div>
@@ -1073,15 +1043,57 @@ const CameraPage = () => {
                                 <TabsContent value="barcode" className="space-y-4 focus-visible:outline-none">
                                     <div className="flex items-center justify-between text-xs px-0.5">
                                         <span className="font-[k-medium] text-blue-700 dark:text-blue-400">
-                                            ขั้นตอนที่ 3: สแกนบาร์โค้ดและกดส่งวิเคราะห์
+                                            STEP 3 Scan Barcode
                                         </span>
                                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-muted-foreground font-[k-regular]">
                                             ไม่บังคับ
                                         </span>
                                     </div>
 
-                                    {/* กล้องสแกนบาร์โค้ด หรือ แสดงผลเมื่อเก็บค่าแล้ว */}
-                                    {!isBarcodeScannerPaused ? (
+                                    {/* กล้องสแกนบาร์โค้ด / ผลลัพธ์ที่สแกนได้ / โหมดกรอกบาร์โค้ดเอง */}
+                                    {isManualBarcodeMode ? (
+                                        <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/50 p-3.5">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-[k-medium] text-foreground">
+                                                    กรอกเลขบาร์โค้ดเอง
+                                                </span>
+                                                {scannedBarcode && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setScannedBarcode("")}
+                                                        disabled={isSending}
+                                                        className="text-[11px] text-red-500 hover:underline cursor-pointer"
+                                                    >
+                                                        ล้างค่า
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <Input
+                                                type="text"
+                                                maxLength={20}
+                                                autoFocus
+                                                value={scannedBarcode}
+                                                onChange={(e) => setScannedBarcode(e.target.value.slice(0, 20))}
+                                                placeholder="Barcode Input"
+                                                disabled={isSending}
+                                                className="h-10 font-[k-regular] text-sm rounded-xl text-center bg-background"
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={isSending}
+                                                onClick={() => {
+                                                    setIsManualBarcodeMode(false)
+                                                    setIsBarcodeScannerPaused(false)
+                                                }}
+                                                className="w-full h-9 text-xs font-[k-medium] rounded-xl gap-1.5 cursor-pointer"
+                                            >
+                                                <CameraIcon className="size-3.5" />
+                                                เปิดกล้องสแกนบาร์โค้ด
+                                            </Button>
+                                        </div>
+                                    ) : !isBarcodeScannerPaused ? (
                                         <div className="space-y-2.5">
                                             <div className="relative rounded-2xl overflow-hidden aspect-[16/10] bg-zinc-950 shadow-md flex items-center justify-center border border-zinc-800">
                                                 {cameraError ? (
@@ -1111,7 +1123,7 @@ const CameraPage = () => {
                                                         />
 
                                                         <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center p-4">
-                                                            <div className="relative w-11/12 h-24 border-2 border-blue-400/90 rounded-2xl bg-black/15 flex items-center justify-center shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]">
+                                                            <div className="relative w-11/12 h-24 border-2 border-green-400/90 rounded-2xl bg-black/15 flex items-center justify-center shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]">
                                                                 <div className="w-11/12 h-0.5 bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.95)] animate-pulse" />
                                                             </div>
                                                         </div>
@@ -1127,87 +1139,62 @@ const CameraPage = () => {
                                                     </>
                                                 )}
                                             </div>
-
-                                            <div className="flex items-center justify-between gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    disabled={isScanningBarcodePhoto || isSending}
-                                                    onClick={() => barcodePhotoInputRef.current?.click()}
-                                                    className="text-xs font-[k-regular] h-8 rounded-lg gap-1.5 cursor-pointer"
-                                                >
-                                                    {isScanningBarcodePhoto ? (
-                                                        <>
-                                                            <Loader2 className="size-3.5 animate-spin" />
-                                                            <span>กำลังอ่านบาร์โค้ด...</span>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <CameraIcon className="size-3.5" />
-                                                            <span>ถ่ายรูปบาร์โค้ดชัดสูง (iOS)</span>
-                                                        </>
-                                                    )}
-                                                </Button>
-                                                <span className="text-[11px] font-[k-light] text-muted-foreground">
-                                                    ส่องแล้วเก็บไว้ในหน้าเว็บทันที
-                                                </span>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 p-3 flex items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-                                                <div className="min-w-0">
-                                                    <p className="text-[11px] text-muted-foreground font-[k-light]">
-                                                        บาร์โค้ดที่สแกนเก็บไว้
-                                                    </p>
-                                                    <p className="font-mono font-bold text-sm text-foreground truncate">
-                                                        {scannedBarcode}
-                                                    </p>
-                                                </div>
-                                            </div>
                                             <Button
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
                                                 disabled={isSending}
-                                                onClick={() => setIsBarcodeScannerPaused(false)}
-                                                className="h-8 text-xs font-[k-medium] rounded-lg gap-1 shrink-0 cursor-pointer"
+                                                onClick={() => {
+                                                    setIsManualBarcodeMode(true)
+                                                    setIsBarcodeScannerPaused(true)
+                                                }}
+                                                className="w-full h-9 text-xs font-[k-medium] rounded-xl gap-1.5 cursor-pointer"
                                             >
-                                                <RefreshCw className="size-3.5" />
-                                                สแกนใหม่
+                                                <Keyboard className="size-3.5" />
+                                                กรอก barcode เอง
                                             </Button>
                                         </div>
+                                    ) : (
+                                        <div className="space-y-2.5">
+                                            <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 p-3 flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                                                    <div className="min-w-0">
+                                                        <p className="text-[11px] text-muted-foreground font-[k-light]">
+                                                            บาร์โค้ด
+                                                        </p>
+                                                        <p className="font-mono font-bold text-sm text-foreground truncate">
+                                                            {scannedBarcode}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={isSending}
+                                                        onClick={() => setIsManualBarcodeMode(true)}
+                                                        className="h-8 text-xs font-[k-medium] rounded-lg gap-1 cursor-pointer"
+                                                    >
+                                                        <Keyboard className="size-3.5" />
+                                                        กรอกเอง
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={isSending}
+                                                        onClick={() => setIsBarcodeScannerPaused(false)}
+                                                        className="h-8 text-xs font-[k-medium] rounded-lg gap-1 cursor-pointer"
+                                                    >
+                                                        <RefreshCw className="size-3.5" />
+                                                        สแกนใหม่
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </div>
                                     )}
-
-                                    {/* ช่องตรวจสอบ / พิมพ์แก้ไขบาร์โค้ดที่เก็บไว้ในหน้าเว็บ */}
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-[k-medium] text-foreground flex items-center justify-between">
-                                            <span>หมายเลขบาร์โค้ดตัวเล่ม (เก็บไว้ส่งพร้อมกัน)</span>
-                                            {scannedBarcode && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setScannedBarcode("")
-                                                        setIsBarcodeScannerPaused(false)
-                                                    }}
-                                                    className="text-[11px] text-red-500 hover:underline cursor-pointer"
-                                                >
-                                                    ล้างค่า
-                                                </button>
-                                            )}
-                                        </label>
-                                        <Input
-                                            type="text"
-                                            maxLength={20}
-                                            value={scannedBarcode}
-                                            onChange={(e) => setScannedBarcode(e.target.value.slice(0, 20))}
-                                            placeholder="ส่องบาร์โค้ดด้านบน หรือพิมพ์รหัสด้วยตนเอง..."
-                                            disabled={isSending}
-                                            className="h-10 font-mono text-sm rounded-xl"
-                                        />
-                                    </div>
 
                                     <input
                                         ref={barcodePhotoInputRef}
@@ -1222,10 +1209,10 @@ const CameraPage = () => {
                                     <div className="rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-800 p-3.5 space-y-2.5">
                                         <div className="flex items-center justify-between">
                                             <span className="font-[k-medium] text-xs text-foreground">
-                                                สรุปข้อมูลที่จะส่งพร้อมกัน
+                                                สรุปข้อมูล
                                             </span>
                                             <span className="text-[11px] font-[k-light] text-muted-foreground">
-                                                แนะนำให้ครบทั้ง 3 อย่าง
+                                                
                                             </span>
                                         </div>
 
@@ -1311,7 +1298,7 @@ const CameraPage = () => {
                                                         <p className="font-[k-medium] text-foreground truncate">
                                                             3. หมายเลขบาร์โค้ด
                                                         </p>
-                                                        <p className={cn("text-[11px] font-mono truncate", scannedBarcode.trim() ? "text-emerald-600 font-semibold" : "text-muted-foreground font-[k-light]")}>
+                                                        <p className={cn("text-[11px] font-[k-regular] truncate", scannedBarcode.trim() ? "text-emerald-600 font-semibold" : "text-muted-foreground font-[k-light]")}>
                                                             {scannedBarcode.trim() || "ไม่ได้ระบุ (ไม่บังคับ)"}
                                                         </p>
                                                     </div>
@@ -1323,7 +1310,7 @@ const CameraPage = () => {
                                     {/* ปุ่มส่งทั้งหมดพร้อมกันในครั้งเดียว */}
                                     <Button
                                         type="button"
-                                        onClick={handleSendAllToAI}
+                                        onClick={handleConfirmSendAllToAI}
                                         disabled={isSending || !capturedImage}
                                         className="w-full h-12 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-[k-medium] text-sm shadow-md gap-2 cursor-pointer disabled:opacity-55"
                                     >
@@ -1340,7 +1327,7 @@ const CameraPage = () => {
                                         ) : (
                                             <>
                                                 <Send className="size-4" />
-                                                <span>ส่งให้ AI วิเคราะห์พร้อมกัน ({completedCount}/3)</span>
+                                                <span>ส่งให้ AI วิเคราะห์</span>
                                             </>
                                         )}
                                     </Button>
@@ -1354,12 +1341,9 @@ const CameraPage = () => {
                 <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-slate-200 dark:border-zinc-800 p-4">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
-                            <div className="w-10 h-10 rounded-xl bg-purple-600/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                                <CameraIcon className="size-5" />
-                            </div>
                             <div>
                                 <p className="font-[k-light] text-xs text-muted-foreground">
-                                    LIS CMU Book Catalog
+                                    สถานะ
                                 </p>
                             </div>
                         </div>
@@ -1380,7 +1364,7 @@ const CameraPage = () => {
                     </div>
 
                     <div className="mt-3 pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-xs text-muted-foreground font-[k-regular]">
-                        <span>รหัสเซสชัน (Session ID):</span>
+                        <span>Session ID</span>
                         <span className="font-[k-medium] text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800">
                             {sessionId || "ไม่ระบุ"}
                         </span>

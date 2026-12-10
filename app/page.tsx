@@ -22,6 +22,9 @@ const ScrollDrivenModelCanvas = dynamic(
   { ssr: false }
 )
 
+// กำหนดวัน-เวลาเป้าหมายสำหรับ Countdown (สามารถปรับแก้ได้ตามวันจัดงานจริง)
+const COUNTDOWN_TARGET_ISO = "2027-02-14T09:00:00+07:00"
+
 // Mock รูปภาพ 5 รูปสำหรับช่วง Scroll-driven (สามารถเปลี่ยน path รูปและข้อความได้ตรงนี้)
 const SHOWCASE_IMAGES = [
   {
@@ -75,6 +78,32 @@ export default function Home() {
   const [bookshelfReady, setBookshelfReady] = useState(false)
   const [macbookReady, setMacbookReady] = useState(false)
   const [forceReady, setForceReady] = useState(false)
+  const [timeLeft, setTimeLeft] = useState<{
+    hours: string
+    minutes: string
+    seconds: string
+  } | null>(null)
+
+  useEffect(() => {
+    const targetTime = new Date(COUNTDOWN_TARGET_ISO).getTime()
+
+    const updateCountdown = () => {
+      const diff = Math.max(0, targetTime - Date.now())
+      const hours = Math.floor(diff / (1000 * 60 * 60))
+      const minutes = Math.floor((diff / (1000 * 60)) % 60)
+      const seconds = Math.floor((diff / 1000) % 60)
+
+      setTimeLeft({
+        hours: String(hours).padStart(2, "0"),
+        minutes: String(minutes).padStart(2, "0"),
+        seconds: String(seconds).padStart(2, "0"),
+      })
+    }
+
+    updateCountdown()
+    const interval = setInterval(updateCountdown, 1000)
+    return () => clearInterval(interval)
+  }, [])
 
   const handleBookshelfLoaded = useCallback(() => {
     setBookshelfReady(true)
@@ -220,6 +249,34 @@ export default function Home() {
           <p className="mt-4 font-[k-light] text-white/65 text-base sm:text-xl max-w-xl leading-relaxed">
             โครงการผ้าป่าหนังสือสร้างห้องสมุด 2569
           </p>
+
+          {/* Minimal Countdown Timer (Hours : Minutes : Seconds) */}
+          <div
+            aria-label="Countdown timer"
+            className="mt-6 inline-flex items-center gap-3 sm:gap-4 text-white select-none"
+          >
+            {[
+              { value: timeLeft?.hours ?? "--", label: "Hours" },
+              { value: timeLeft?.minutes ?? "--", label: "Minutes" },
+              { value: timeLeft?.seconds ?? "--", label: "Seconds" },
+            ].map((item, idx) => (
+              <React.Fragment key={item.label}>
+                {idx > 0 && (
+                  <span className="text-white/25 font-[k-light] text-xl sm:text-2xl -mt-4">
+                    :
+                  </span>
+                )}
+                <div className="flex flex-col items-center min-w-[44px] sm:min-w-[52px]">
+                  <span className="font-[k-medium] text-2xl sm:text-3xl tracking-tight tabular-nums text-white/95">
+                    {item.value}
+                  </span>
+                  <span className="mt-0.5 font-[k-light] text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-white/40">
+                    {item.label}
+                  </span>
+                </div>
+              </React.Fragment>
+            ))}
+          </div>
 
           <motion.button
             type="button"

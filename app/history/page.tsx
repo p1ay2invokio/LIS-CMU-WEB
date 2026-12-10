@@ -74,7 +74,7 @@ interface StaffInfo {
 export default function HistoryPage() {
     const router = useRouter()
     const [user, setUser] = useState<any>(null)
-    const isRole1 = Boolean(user && (Number(user.role) === 1 || user.role === 1 || user.role === "1"))
+    const isRole2 = Boolean(user && (Number(user.role) === 2 || user.role === 2 || user.role === "2"))
     const [staffInfo, setStaffInfo] = useState<StaffInfo | null>(null)
     const [loading, setLoading] = useState<boolean>(true)
     const [historyItems, setHistoryItems] = useState<HistoryItem[]>([])

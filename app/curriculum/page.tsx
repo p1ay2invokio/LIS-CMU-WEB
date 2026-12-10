@@ -323,11 +323,6 @@ export default function CurriculumPage() {
                                             alt={book.title || "ปกหนังสือ"}
                                             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
                                         />
-                                        {callNo !== "-" && (
-                                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-mono font-medium text-[#1d1d1f] shadow-xs">
-                                                {callNo}
-                                            </span>
-                                        )}
                                     </div>
 
                                     <div className="flex-1 flex flex-col justify-between gap-1.5 px-0.5">
@@ -459,33 +454,12 @@ export default function CurriculumPage() {
                                     </div>
 
                                     <DialogTitle className="font-[k-medium] text-xl sm:text-2xl leading-snug text-[#1d1d1f]">
-                                        {activeDetail.title || "ไม่มีชื่อเรื่อง"}
+                                        <p className="font-[k-medium] text-xl sm:text-2xl leading-snug text-[#1d1d1f]">{activeDetail.title || "ไม่มีชื่อเรื่อง"}</p>
                                     </DialogTitle>
 
                                     <p className="font-[k-regular] text-sm text-[#86868b]">
                                         {activeDetail.author || "-"}
                                     </p>
-
-                                    <div className="pt-1 flex items-center justify-center sm:justify-start gap-2">
-                                        <span
-                                            className={cn(
-                                                "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-[k-medium]",
-                                                detailAvailableCount > 0
-                                                    ? "bg-emerald-50 text-emerald-700"
-                                                    : "bg-amber-50 text-amber-700"
-                                            )}
-                                        >
-                                            <span
-                                                className={cn(
-                                                    "size-1.5 rounded-full",
-                                                    detailAvailableCount > 0 ? "bg-emerald-500" : "bg-amber-500"
-                                                )}
-                                            />
-                                            {detailAvailableCount > 0
-                                                ? `พร้อมให้ยืม ${detailAvailableCount} จาก ${detailCopies.length} เล่ม`
-                                                : "ถูกยืมครบทุกเล่ม"}
-                                        </span>
-                                    </div>
                                 </div>
                             </div>
 

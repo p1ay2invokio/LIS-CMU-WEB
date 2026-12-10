@@ -192,7 +192,7 @@ function BookCarouselSection({
         appliedDelta: number
         startTime: number
     } | null>(null)
-    const canLoop = books.length > 1
+    const canLoop = books.length >= 6
 
     const displayBooks = canLoop
         ? [
@@ -378,9 +378,6 @@ function BookCarouselSection({
                 </div>
             ) : books.length === 0 ? (
                 <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
-                    <div className="size-11 rounded-2xl bg-black/[0.04] text-[#6e6e73] flex items-center justify-center mx-auto mb-2.5">
-                        <BookOpen className="size-5" />
-                    </div>
                     <p className="font-[k-regular] text-sm text-[#6e6e73]">{emptyText}</p>
                 </div>
             ) : (
@@ -1295,7 +1292,7 @@ export default function LibraryPage() {
                     {/* Right Side: Staff Login or Borrow Action */}
                     {staffUser ? (
                         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                            {Number(staffUser.role) === 1 && (
+                            {(Number(staffUser.role) === 1 || Number(staffUser.role) === 2) && (
                                 <button
                                     type="button"
                                     onClick={() => router.push("/dashboard")}
@@ -1498,16 +1495,6 @@ export default function LibraryPage() {
                                                             {callNo !== "-" ? ` · ${callNo}` : ""}
                                                         </p>
                                                     </div>
-                                                    <span
-                                                        className={cn(
-                                                            "px-2 py-0.5 rounded-full text-[10px] font-[k-medium] shrink-0",
-                                                            availCount > 0
-                                                                ? "bg-emerald-50 text-emerald-700"
-                                                                : "bg-amber-50 text-amber-700"
-                                                        )}
-                                                    >
-                                                        {availCount > 0 ? `ว่าง ${availCount}` : "ถูกยืม"}
-                                                    </span>
                                                 </button>
                                             )
                                         })}
@@ -1701,10 +1688,10 @@ export default function LibraryPage() {
                                 <div className="lg:col-span-7 space-y-6">
                                     <div className="space-y-3">
                                         <h2 className="font-[k-medium] text-3xl sm:text-4xl lg:text-[2.65rem] leading-[1.15] tracking-tight text-[#1d1d1f] text-balance">
-                                            เปิดโลกการอ่าน ค้นพบหนังสือที่ใช่สำหรับคุณ
+                                            Our Missions
                                         </h2>
                                         <p className="font-[k-light] text-sm sm:text-base text-[#515154] max-w-xl leading-relaxed">
-                                            สำรวจหนังสือเข้าใหม่ หนังสือยอดนิยม และคลังความรู้หลากหลายหมวดหมู่จากห้องสมุดโรงเรียนวัดห้วยแก้ว พร้อมเช็กสถานะเล่มว่างได้ทันที
+                                            พัฒนาวิชาการ หลักสูตรกระบวนการเรียนรู้ที่เน้นผู้เรียนเป็นสำคัญให้มีคุณภาพตามมาตรฐานการศึกษา  พัฒนาสู่ประชาคมอาเซียน  และน้อมนำสู่หลักปรัชญาเศรษฐกิจพอเพียง
                                         </p>
                                     </div>
 
@@ -1714,37 +1701,9 @@ export default function LibraryPage() {
                                             onClick={() => router.push("/curriculum")}
                                             className="h-11 px-5 rounded-full bg-[#1d1d1f] hover:bg-black/85 text-white text-xs sm:text-sm font-[k-medium] inline-flex items-center gap-2 shadow-[0_6px_20px_rgba(0,0,0,0.12)] cursor-pointer transition-all active:scale-95"
                                         >
-                                            <span>สำรวจหนังสือทั้งหมด</span>
-                                            <ArrowRight className="size-4" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={openSearchModal}
-                                            className="h-11 px-5 rounded-full bg-white hover:bg-black/[0.03] text-[#1d1d1f] border border-black/[0.08] text-xs sm:text-sm font-[k-medium] inline-flex items-center gap-2 shadow-2xs cursor-pointer transition-all active:scale-95"
-                                        >
-                                            <Search className="size-4 text-[#6e6e73]" />
-                                            <span>ค้นหาหนังสือ</span>
+                                            <span>หนังสือทั้งหมด</span>
                                         </button>
                                     </div>
-
-                                    {/* Quick Category Jump Pills */}
-                                    {categoryTabs.length > 1 && (
-                                        <div className="pt-1 flex flex-wrap items-center gap-2">
-                                            <span className="text-xs font-[k-regular] text-[#6e6e73] mr-1">
-                                                หมวดหมู่แนะนำ:
-                                            </span>
-                                            {categoryTabs.slice(1, 5).map((cat) => (
-                                                <button
-                                                    key={cat.name}
-                                                    type="button"
-                                                    onClick={() => setSearchQuery(cat.name)}
-                                                    className="px-3 py-1 rounded-full bg-white/90 hover:bg-white border border-black/[0.06] text-xs font-[k-regular] text-[#515154] hover:text-blue-600 cursor-pointer transition-colors"
-                                                >
-                                                    {cat.name}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
                                 </div>
 
                                 {/* Right: Featured Spotlight Book */}
@@ -1781,7 +1740,6 @@ export default function LibraryPage() {
                                                 </div>
                                                 <div className="flex-1 min-w-0 py-0.5 space-y-2">
                                                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-[k-medium]">
-                                                        <Sparkles className="size-3" />
                                                         <span>หนังสือแนะนำประจำวัน</span>
                                                     </div>
                                                     <h3 className="font-[k-medium] text-base sm:text-lg leading-snug text-[#1d1d1f] line-clamp-2 group-hover:text-blue-600 transition-colors">
@@ -1793,19 +1751,6 @@ export default function LibraryPage() {
                                                     <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
                                                         <span className="px-2 py-0.5 rounded-full bg-[#f5f5f7] text-[#515154] font-[k-regular] truncate max-w-[140px]">
                                                             {featuredBook.category}
-                                                        </span>
-                                                        <span className="inline-flex items-center gap-1 font-[k-medium] tabular-nums">
-                                                            <span
-                                                                className={cn(
-                                                                    "size-1.5 rounded-full",
-                                                                    getAvailableCount(featuredBook) > 0 ? "bg-emerald-500" : "bg-amber-500"
-                                                                )}
-                                                            />
-                                                            <span className={getAvailableCount(featuredBook) > 0 ? "text-emerald-700" : "text-amber-700"}>
-                                                                {getAvailableCount(featuredBook) > 0
-                                                                    ? `ว่าง ${getAvailableCount(featuredBook)}/${featuredBook.copyCount}`
-                                                                    : "ถูกยืมทั้งหมด"}
-                                                            </span>
                                                         </span>
                                                     </div>
                                                 </div>
@@ -1839,9 +1784,8 @@ export default function LibraryPage() {
                                         </div>
                                     ) : (
                                         <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
-                                            <BookOpen className="size-6 text-[#6e6e73] mx-auto mb-2" />
                                             <p className="font-[k-regular] text-sm text-[#6e6e73]">
-                                                ยังไม่มีรายการหนังสือแนะนำในขณะนี้
+                                                รอหนังสือแนะนำ
                                             </p>
                                         </div>
                                     )}
@@ -1897,11 +1841,8 @@ export default function LibraryPage() {
                                 </div>
                             ) : !topPopularLead ? (
                                 <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
-                                    <div className="size-11 rounded-2xl bg-black/[0.04] text-[#6e6e73] flex items-center justify-center mx-auto mb-2.5">
-                                        <BookOpen className="size-5" />
-                                    </div>
                                     <p className="font-[k-regular] text-sm text-[#6e6e73]">
-                                        ยังไม่มีประวัติการยืมหนังสือในขณะนี้
+                                        ยังไม่มีหนังสือยอดนิยม
                                     </p>
                                 </div>
                             ) : (
@@ -2057,150 +1998,16 @@ export default function LibraryPage() {
                         {/* 3. New Arrivals (Single Purposeful Horizontal Carousel) */}
                         <BookCarouselSection
                             title="หนังสือเข้าใหม่"
-                            subtitle="อัปเดตหนังสือใหม่ล่าสุดที่พร้อมให้บริการในห้องสมุด"
-                            icon={<Sparkles className="size-4.5 text-blue-600" />}
+                            subtitle="พึ่งเข้าล่าสุด"
+                            icon={''}
                             books={newArrivals}
                             loading={highlightsLoading}
-                            emptyText="ยังไม่มีรายการหนังสือเข้าใหม่ในขณะนี้"
-                            actionLabel="รายการหนังสือทั้งหมด"
+                            emptyText="ยังไม่มีหนังสือเข้าใหม่"
+                            actionLabel=""
                             onActionClick={() => router.push("/curriculum")}
                             onSelectBook={handleOpenBook}
                         />
 
-                        {/* 4. Category Overview Explorer (Filter Pills + 4-Column Book Grid) */}
-                        <section className="space-y-5">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                                    <h2 className="font-[k-medium] text-lg sm:text-xl tracking-tight text-[#1d1d1f] inline-flex items-center gap-2">
-                                        <Layers className="size-5 text-blue-600 shrink-0" />
-                                        <span>สำรวจตามหมวดหมู่</span>
-                                    </h2>
-                                    <span className="font-[k-regular] text-xs text-[#6e6e73]">
-                                        เลือกดูหนังสือตามหมวดหมู่ที่สนใจ
-                                    </span>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => router.push("/curriculum")}
-                                    className="font-[k-medium] text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-full inline-flex items-center gap-1 cursor-pointer transition-colors"
-                                >
-                                    <span>ดูหมวดหมู่ทั้งหมด</span>
-                                    <ArrowRight className="size-3.5" />
-                                </button>
-                            </div>
-
-                            {/* Category Filter Tabs */}
-                            {categoryTabs.length > 1 && (
-                                <div className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                    {categoryTabs.map((tab) => {
-                                        const isActive = selectedCategory === tab.name
-                                        return (
-                                            <button
-                                                key={tab.name}
-                                                type="button"
-                                                onClick={() => setSelectedCategory(tab.name)}
-                                                className={cn(
-                                                    "px-3.5 py-1.5 rounded-full text-xs font-[k-medium] whitespace-nowrap cursor-pointer transition-all shrink-0 inline-flex items-center gap-1.5",
-                                                    isActive
-                                                        ? "bg-[#1d1d1f] text-white shadow-xs"
-                                                        : "bg-white text-[#515154] border border-black/[0.07] hover:bg-black/[0.03]"
-                                                )}
-                                            >
-                                                <span>{tab.name}</span>
-                                                <span
-                                                    className={cn(
-                                                        "text-[10px] tabular-nums",
-                                                        isActive ? "text-white/75" : "text-[#6e6e73]"
-                                                    )}
-                                                >
-                                                    {tab.count}
-                                                </span>
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-                            )}
-
-                            {/* 4-Column Responsive Grid */}
-                            {highlightsLoading ? (
-                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                                    {Array.from({ length: 4 }).map((_, i) => (
-                                        <div
-                                            key={i}
-                                            className="rounded-2xl bg-white p-3 border border-black/[0.04] animate-pulse space-y-2.5"
-                                        >
-                                            <div className="aspect-[4/5] rounded-xl bg-black/[0.05]" />
-                                            <div className="h-3.5 bg-black/[0.06] rounded w-3/4" />
-                                            <div className="h-3 bg-black/[0.04] rounded w-1/2" />
-                                        </div>
-                                    ))}
-                                </div>
-                            ) : filteredCategoryBooks.length === 0 ? (
-                                <div className="rounded-3xl bg-white border border-black/[0.05] py-12 px-6 text-center shadow-2xs">
-                                    <BookOpen className="size-6 text-[#6e6e73] mx-auto mb-2" />
-                                    <p className="font-[k-regular] text-sm text-[#6e6e73]">
-                                        ไม่พบหนังสือในหมวดหมู่นี้
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                                    {filteredCategoryBooks.map((book) => {
-                                        const avail = getAvailableCount(book)
-                                        const callNo = formatCallNumber(book)
-
-                                        return (
-                                            <button
-                                                key={book.bibid}
-                                                type="button"
-                                                onClick={() => handleOpenBook(book)}
-                                                className="group text-left rounded-2xl bg-white border border-black/[0.06] p-3 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] hover:-translate-y-1 active:scale-[0.98] transition-[transform,box-shadow] duration-300 ease-out cursor-pointer flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                                            >
-                                                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#f2f2f7] mb-2.5">
-                                                    <LazyImage
-                                                        src={resolveBookCoverUrl(book.has_cover, book.cover_path)}
-                                                        alt={book.title || "ปกหนังสือ"}
-                                                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-[opacity,transform] duration-500 ease-out"
-                                                    />
-                                                    {callNo !== "-" && (
-                                                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-mono font-medium text-[#1d1d1f] shadow-xs">
-                                                            {callNo}
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                <div className="flex-1 flex flex-col justify-between gap-1.5 px-0.5">
-                                                    <div>
-                                                        <h3 className="font-[k-medium] text-sm leading-snug text-[#1d1d1f] line-clamp-1 group-hover:text-blue-600 transition-colors">
-                                                            {book.title || "ไม่มีชื่อเรื่อง"}
-                                                        </h3>
-                                                        <p className="font-[k-light] text-xs text-[#6e6e73] line-clamp-1 mt-0.5">
-                                                            {book.author || "-"}
-                                                        </p>
-                                                    </div>
-
-                                                    <div className="pt-2 flex items-center justify-between text-[11px]">
-                                                        <span className="font-[k-regular] text-[#6e6e73] truncate max-w-[100px]">
-                                                            {book.category}
-                                                        </span>
-                                                        <span className="inline-flex items-center gap-1.5 font-[k-medium] tabular-nums shrink-0">
-                                                            <span
-                                                                className={cn(
-                                                                    "size-1.5 rounded-full",
-                                                                    avail > 0 ? "bg-emerald-500" : "bg-amber-500"
-                                                                )}
-                                                            />
-                                                            <span className={avail > 0 ? "text-emerald-700" : "text-amber-700"}>
-                                                                {avail > 0 ? `ว่าง ${avail}/${book.copyCount}` : "ถูกยืมทั้งหมด"}
-                                                            </span>
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-                            )}
-                        </section>
                     </div>
                 )}
             </main>
@@ -2248,7 +2055,7 @@ export default function LibraryPage() {
                                     </div>
 
                                     <DialogTitle className="font-[k-medium] text-xl sm:text-2xl leading-snug text-[#1d1d1f]">
-                                        {activeDetail.title || "ไม่มีชื่อเรื่อง"}
+                                        <p  className="font-[k-medium] text-xl sm:text-2xl leading-snug text-[#1d1d1f]">{activeDetail.title || "ไม่มีชื่อเรื่อง"}</p>
                                     </DialogTitle>
 
                                     <p className="font-[k-regular] text-sm text-[#86868b]">
@@ -2264,17 +2071,6 @@ export default function LibraryPage() {
                                                     : "bg-amber-50 text-amber-700"
                                             )}
                                         >
-                                            <span
-                                                className={cn(
-                                                    "size-1.5 rounded-full",
-                                                    detailAvailableCount > 0 ? "bg-emerald-500" : "bg-amber-500"
-                                                )}
-                                            />
-                                            <span>
-                                                {detailAvailableCount > 0
-                                                    ? `พร้อมยืม ${detailAvailableCount}/${activeDetail.copyCount} เล่ม`
-                                                    : "ถูกยืมทั้งหมด"}
-                                            </span>
                                         </span>
                                     </div>
                                 </div>
@@ -2871,21 +2667,6 @@ export default function LibraryPage() {
                 )}
             </AnimatePresence>
 
-            {/* Floating Guide Button (2D, lightweight) */}
-            {!isGuideOpen && (
-                <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.04, y: -2 }}
-                    whileTap={{ scale: 0.96 }}
-                    onClick={() => setIsGuideOpen(true)}
-                    aria-label="เปิดหนังสือคู่มือการใช้งาน"
-                    title="คลิกเพื่อเปิดหนังสือคู่มือการใช้งาน"
-                    className="fixed bottom-5 right-5 z-20 h-11 px-4 rounded-full bg-[#1d1d1f] text-white hover:bg-[#1d1d1f]/90 shadow-[0_10px_28px_rgba(0,0,0,0.18)] inline-flex items-center gap-2 font-[k-medium] text-xs sm:text-sm cursor-pointer transition-colors"
-                >
-                    <BookOpen className="size-4" />
-                    <span>คู่มือการใช้งาน</span>
-                </motion.button>
-            )}
 
             {/* Open Book 2-Page Reading Spread */}
             <AnimatePresence>

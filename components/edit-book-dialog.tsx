@@ -187,7 +187,7 @@ export function EditBookDialog({
                 const data = res?.data || res
                 if (data) {
                     const marc = data.marc || {}
-                    // รวมข้อมูลลักษณะทางกายภาพ 300 สำหรับแสดงในช่องกรอก (เช่น "389 หน้า : ภาพประกอบ ; 22 ซม")
+                    // รวมข้อมูลลักษณะทางกายภาพ 300 สำหรับแสดงในช่องกรอก (เช่น "240 หน้า : ภาพประกอบ ; 250 บ.")
                     let initialPhysicalDesc = ""
                     if (marc.physicalExtent && (marc.physicalExtent.includes(":") || marc.physicalExtent.includes(";"))) {
                         initialPhysicalDesc = marc.physicalExtent
@@ -323,7 +323,7 @@ export function EditBookDialog({
                                 )}
                             </DialogTitle>
                             <DialogDescription className="font-[k-light] text-xs text-muted-foreground mt-0.5">
-                                เฉพาะผู้ดูแลระบบ (Role 1) สามารถแก้ไขข้อมูลบรรณานุกรมและแท็ก MARC 21
+                                เฉพาะผู้ดูแลระบบ (Role 2) สามารถแก้ไขข้อมูลบรรณานุกรมและแท็ก MARC 21
                             </DialogDescription>
                         </div>
                     </div>
@@ -524,7 +524,7 @@ export function EditBookDialog({
                                     id="edit-extent"
                                     value={form.physicalExtent}
                                     onChange={(e) => handleChange("physicalExtent", e.target.value)}
-                                    placeholder="เช่น 240 หน้า : ภาพประกอบ ; 21 ซม."
+                                    placeholder="เช่น 240 หน้า : ภาพประกอบ ; 250 บ."
                                     className="font-[k-regular] text-xs h-9"
                                 />
                             </div>

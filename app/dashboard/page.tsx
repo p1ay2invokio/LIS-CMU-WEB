@@ -210,8 +210,9 @@ export default function DashboardPage() {
                 return
             }
 
-            if (!decoded?.userid || Number(decoded.role) !== 1) {
-                toast.error("เฉพาะผู้ดูแลระบบ (Role 1) เท่านั้นที่สามารถเข้าถึงหน้า Dashboard ได้")
+            const userRole = Number(decoded?.role)
+            if (!decoded?.userid || (userRole !== 1 && userRole !== 2)) {
+                toast.error("เฉพาะผู้ใช้งาน Role 1 หรือ Role 2 เท่านั้นที่สามารถเข้าถึงหน้า Dashboard ได้")
                 router.replace("/library")
                 return
             }
@@ -275,7 +276,13 @@ export default function DashboardPage() {
         return def ? def.code : 1
     }
 
+    const isRole2 = Number(staffUser?.role) === 2
+
     const handleOpenMemberModal = () => {
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ดูแลระบบ (Role 2) เท่านั้นที่สามารถเพิ่มสมาชิกได้")
+            return
+        }
         setMemberFormError("")
         setMemberForm({
             barcode_nmbr: "",
@@ -290,6 +297,10 @@ export default function DashboardPage() {
     }
 
     const handleOpenStaffModal = () => {
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ดูแลระบบ (Role 2) เท่านั้นที่สามารถเพิ่มเจ้าหน้าที่ได้")
+            return
+        }
         setStaffFormError("")
         setStaffForm({
             username: "",
@@ -345,6 +356,10 @@ export default function DashboardPage() {
 
     const handleCreateMemberSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ดูแลระบบ (Role 2) เท่านั้นที่สามารถเพิ่มสมาชิกได้")
+            return
+        }
         if (memberSubmitting) return
 
         const barcode_nmbr = memberForm.barcode_nmbr.trim()
@@ -394,6 +409,10 @@ export default function DashboardPage() {
 
     const handleCreateStaffSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ดูแลระบบ (Role 2) เท่านั้นที่สามารถเพิ่มเจ้าหน้าที่ได้")
+            return
+        }
         if (staffSubmitting) return
 
         const username = staffForm.username.trim()
@@ -417,7 +436,7 @@ export default function DashboardPage() {
                 username,
                 last_name,
                 first_name: first_name || undefined,
-                role: Number(staffForm.role) === 1 ? 1 : 0,
+                role: Number(staffForm.role) === 2 ? 2 : Number(staffForm.role) === 1 ? 1 : 0,
                 pwd: staffForm.pwd.trim() || undefined,
             })
 
@@ -556,50 +575,54 @@ export default function DashboardPage() {
 
                         <div className="flex items-center gap-2 px-1 min-w-0">
                             <span className="font-[k-medium] text-xs sm:text-sm tracking-tight text-[#1d1d1f] truncate">
-                                Dashboard • โรงเรียนวัดห้วยแก้ว
+                                โรงเรียนวัดห้วยแก้ว
                             </span>
                         </div>
 
                         <div className="h-4 w-px bg-black/10 shrink-0" />
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                            {/* Icon Button: Add Member */}
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <button
-                                            type="button"
-                                            onClick={handleOpenMemberModal}
-                                            aria-label="เพิ่มสมาชิก"
-                                            className="size-8 rounded-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 inline-flex items-center justify-center cursor-pointer transition-all active:scale-95"
-                                        />
-                                    }
-                                >
-                                    <UserPlus className="size-4" />
-                                </TooltipTrigger>
-                                <TooltipContent className="font-[k-regular] text-xs">
-                                    เพิ่มสมาชิก (Member)
-                                </TooltipContent>
-                            </Tooltip>
+                            {isRole2 && (
+                                <>
+                                    {/* Icon Button: Add Member */}
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <button
+                                                    type="button"
+                                                    onClick={handleOpenMemberModal}
+                                                    aria-label="เพิ่มสมาชิก"
+                                                    className="size-8 rounded-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 inline-flex items-center justify-center cursor-pointer transition-all active:scale-95"
+                                                />
+                                            }
+                                        >
+                                            <UserPlus className="size-4" />
+                                        </TooltipTrigger>
+                                        <TooltipContent className="font-[k-regular] text-xs">
+                                            เพิ่มสมาชิก
+                                        </TooltipContent>
+                                    </Tooltip>
 
-                            {/* Icon Button: Add Staff */}
-                            <Tooltip>
-                                <TooltipTrigger
-                                    render={
-                                        <button
-                                            type="button"
-                                            onClick={handleOpenStaffModal}
-                                            aria-label="เพิ่มเจ้าหน้าที่"
-                                            className="size-8 rounded-full bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 inline-flex items-center justify-center cursor-pointer transition-all active:scale-95"
-                                        />
-                                    }
-                                >
-                                    <ShieldPlus className="size-4" />
-                                </TooltipTrigger>
-                                <TooltipContent className="font-[k-regular] text-xs">
-                                    เพิ่มเจ้าหน้าที่ (Staff)
-                                </TooltipContent>
-                            </Tooltip>
+                                    {/* Icon Button: Add Staff */}
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <button
+                                                    type="button"
+                                                    onClick={handleOpenStaffModal}
+                                                    aria-label="เพิ่มเจ้าหน้าที่"
+                                                    className="size-8 rounded-full bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 inline-flex items-center justify-center cursor-pointer transition-all active:scale-95"
+                                                />
+                                            }
+                                        >
+                                            <ShieldPlus className="size-4" />
+                                        </TooltipTrigger>
+                                        <TooltipContent className="font-[k-regular] text-xs">
+                                            เพิ่มเจ้าหน้าที่
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </>
+                            )}
 
                             <button
                                 type="button"
@@ -660,10 +683,10 @@ export default function DashboardPage() {
                     >
                         <div>
                             <h1 className="font-[k-medium] text-2xl sm:text-3xl tracking-tight text-[#1d1d1f]">
-                                ภาพรวมห้องสมุด
+                                Overview
                             </h1>
                             <p className="font-[k-light] text-xs sm:text-sm text-[#6e6e73] mt-0.5">
-                                ผู้ดูแลระบบ: {adminDisplayName} · อัปเดตล่าสุด {formattedUpdatedTime}
+                                อัปเดตล่าสุด {formattedUpdatedTime}
                             </p>
                         </div>
                     </motion.div>
@@ -724,17 +747,6 @@ export default function DashboardPage() {
                                         <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73] group-hover:text-blue-600 transition-colors">
                                             สมาชิกทั้งหมด
                                         </span>
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation()
-                                                handleOpenMemberModal()
-                                            }}
-                                            aria-label="เพิ่มสมาชิกใหม่"
-                                            className="size-8 rounded-xl bg-blue-500/10 hover:bg-blue-600 text-blue-600 hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
-                                        >
-                                            <UserPlus className="size-4" />
-                                        </button>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
@@ -743,9 +755,6 @@ export default function DashboardPage() {
                                             </span>
                                             <span className="font-[k-regular] text-xs text-[#6e6e73]">คน</span>
                                         </div>
-                                        <p className="mt-1.5 text-xs font-[k-regular] text-emerald-700">
-                                            ใช้งานปกติ {overview.members.active.toLocaleString()} คน
-                                        </p>
                                     </div>
                                 </div>
 
@@ -766,9 +775,6 @@ export default function DashboardPage() {
                                         <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73] group-hover:text-indigo-600 transition-colors">
                                             หนังสือทั้งหมด
                                         </span>
-                                        <div className="size-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
-                                            <BookOpen className="size-4" />
-                                        </div>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
@@ -777,9 +783,6 @@ export default function DashboardPage() {
                                             </span>
                                             <span className="font-[k-regular] text-xs text-[#6e6e73]">เล่ม</span>
                                         </div>
-                                        <p className="mt-1.5 text-xs font-[k-regular] text-[#6e6e73]">
-                                            {overview.books.totalTitles.toLocaleString()} ชื่อเรื่อง
-                                        </p>
                                     </div>
                                 </div>
 
@@ -789,9 +792,6 @@ export default function DashboardPage() {
                                         <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73]">
                                             พร้อมให้ยืม
                                         </span>
-                                        <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
-                                            <BookCheck className="size-4" />
-                                        </div>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
@@ -800,9 +800,6 @@ export default function DashboardPage() {
                                             </span>
                                             <span className="font-[k-regular] text-xs text-[#6e6e73]">เล่ม</span>
                                         </div>
-                                        <p className="mt-1.5 text-xs font-[k-regular] text-emerald-700 tabular-nums">
-                                            {availablePct}% ของคลังหนังสือ
-                                        </p>
                                     </div>
                                 </div>
 
@@ -812,9 +809,6 @@ export default function DashboardPage() {
                                         <span className="font-[k-regular] text-xs sm:text-sm text-[#6e6e73]">
                                             กำลังถูกยืม
                                         </span>
-                                        <div className="size-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
-                                            <BookMarked className="size-4" />
-                                        </div>
                                     </div>
                                     <div className="mt-3">
                                         <div className="flex items-baseline gap-1.5">
@@ -882,9 +876,6 @@ export default function DashboardPage() {
                                                     ))}
                                                 </svg>
                                                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                                                    <span className="font-[k-semi-bold] text-xl text-[#1d1d1f] tabular-nums leading-none">
-                                                        {availablePct}%
-                                                    </span>
                                                     <span className="font-[k-regular] text-[10px] text-[#6e6e73] mt-1">
                                                         พร้อมยืม
                                                     </span>
@@ -918,19 +909,8 @@ export default function DashboardPage() {
                                     <div className="pt-4 border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6e6e73]">
                                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-[k-regular] tabular-nums">
                                             <span>ตรวจแล้ว {overview.books.completedTitles.toLocaleString()}</span>
-                                            <span>·</span>
                                             <span>รอตรวจ {overview.books.pendingTitles.toLocaleString()}</span>
-                                            <span>·</span>
-                                            <span>เจ้าหน้าที่ {overview.staff.total.toLocaleString()}</span>
                                         </div>
-                                        <button
-                                            type="button"
-                                            onClick={handleOpenStaffModal}
-                                            className="font-[k-medium] text-purple-600 hover:text-purple-700 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                                        >
-                                            <ShieldPlus className="size-3.5" />
-                                            <span>เพิ่มเจ้าหน้าที่</span>
-                                        </button>
                                     </div>
                                 </div>
 
@@ -1093,7 +1073,7 @@ export default function DashboardPage() {
                             </div>
                             <div>
                                 <DialogTitle className="font-[k-medium] text-lg text-[#1d1d1f]">
-                                    เพิ่มสมาชิกห้องสมุด (Member)
+                                    <p className="font-[k-medium] text-lg text-[#1d1d1f]">เพิ่มสมาชิกห้องสมุด</p>
                                 </DialogTitle>
                                 <DialogDescription className="font-[k-light] text-xs text-[#86868b]">
                                     ลงทะเบียนสมาชิกใหม่สำหรับยืม-คืนหนังสือในห้องสมุด
@@ -1125,7 +1105,7 @@ export default function DashboardPage() {
                                             onChange={(e) =>
                                                 setMemberForm((prev) => ({ ...prev, barcode_nmbr: e.target.value }))
                                             }
-                                            placeholder="เช่น 67001 หรือยิงบาร์โค้ด"
+                                            placeholder="whk-231"
                                             className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#f5f5f7] focus:bg-white border border-black/[0.08] focus:border-blue-500 text-xs font-mono text-[#1d1d1f] outline-none transition-colors"
                                         />
                                     </div>
@@ -1167,7 +1147,7 @@ export default function DashboardPage() {
                                         onChange={(e) =>
                                             setMemberForm((prev) => ({ ...prev, first_name: e.target.value }))
                                         }
-                                        placeholder="กรอกชื่อจริง"
+                                        placeholder="ชื่อจริง"
                                         className="w-full h-10 px-3 rounded-xl bg-[#f5f5f7] focus:bg-white border border-black/[0.08] focus:border-blue-500 text-xs font-[k-regular] text-[#1d1d1f] outline-none transition-colors"
                                     />
                                 </div>
@@ -1183,7 +1163,7 @@ export default function DashboardPage() {
                                         onChange={(e) =>
                                             setMemberForm((prev) => ({ ...prev, last_name: e.target.value }))
                                         }
-                                        placeholder="กรอกนามสกุล"
+                                        placeholder="นามสกุล"
                                         className="w-full h-10 px-3 rounded-xl bg-[#f5f5f7] focus:bg-white border border-black/[0.08] focus:border-blue-500 text-xs font-[k-regular] text-[#1d1d1f] outline-none transition-colors"
                                     />
                                 </div>
@@ -1225,7 +1205,7 @@ export default function DashboardPage() {
 
                             <div className="space-y-1.5">
                                 <label className="block font-[k-medium] text-xs text-[#1d1d1f]">
-                                    ระดับชั้น / ที่อยู่ / หมายเหตุ
+                                    รายละเอียดเพิ่มเติม
                                 </label>
                                 <textarea
                                     rows={2}
@@ -1233,7 +1213,7 @@ export default function DashboardPage() {
                                     onChange={(e) =>
                                         setMemberForm((prev) => ({ ...prev, address: e.target.value }))
                                     }
-                                    placeholder="เช่น ป.6/1 หรือรายละเอียดติดต่อเพิ่มเติม"
+                                    placeholder="เช่น ป.6/1"
                                     className="w-full p-3 rounded-xl bg-[#f5f5f7] focus:bg-white border border-black/[0.08] focus:border-blue-500 text-xs font-[k-regular] text-[#1d1d1f] outline-none transition-colors resize-none"
                                 />
                             </div>
@@ -1283,7 +1263,7 @@ export default function DashboardPage() {
                             </div>
                             <div>
                                 <DialogTitle className="font-[k-medium] text-lg text-[#1d1d1f]">
-                                    เพิ่มเจ้าหน้าที่ระบบ (Staff)
+                                    <p  className="font-[k-medium] text-lg text-[#1d1d1f]">เพิ่มเจ้าหน้าที่ระบบ</p>
                                 </DialogTitle>
                                 <DialogDescription className="font-[k-light] text-xs text-[#86868b]">
                                     เพิ่มบัญชีผู้ปฏิบัติงานสำหรับการลงรายการหรือให้บริการยืม-คืน
@@ -1301,7 +1281,7 @@ export default function DashboardPage() {
 
                             <div className="space-y-1.5">
                                 <label className="block font-[k-medium] text-xs text-[#1d1d1f]">
-                                    Username / รหัสนักศึกษา (ใช้เข้าสู่ระบบ) <span className="text-red-500">*</span>
+                                    รหัสนักศึกษา <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -1312,7 +1292,7 @@ export default function DashboardPage() {
                                     onChange={(e) =>
                                         setStaffForm((prev) => ({ ...prev, username: e.target.value }))
                                     }
-                                    placeholder="เช่น 670110xxx หรือครูบรรณารักษ์"
+                                    placeholder="whk-121"
                                     className="w-full h-10 px-3 rounded-xl bg-[#f5f5f7] focus:bg-white border border-black/[0.08] focus:border-purple-500 text-xs font-mono text-[#1d1d1f] outline-none transition-colors"
                                 />
                             </div>
@@ -1320,7 +1300,7 @@ export default function DashboardPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div className="space-y-1.5">
                                     <label className="block font-[k-medium] text-xs text-[#1d1d1f]">
-                                        ชื่อที่แสดงในระบบ <span className="text-red-500">*</span>
+                                        ชื่อ
                                     </label>
                                     <input
                                         type="text"
@@ -1330,14 +1310,14 @@ export default function DashboardPage() {
                                         onChange={(e) =>
                                             setStaffForm((prev) => ({ ...prev, last_name: e.target.value }))
                                         }
-                                        placeholder="เช่น ชื่อเล่น หรือ ชื่อเรียก"
+                                        placeholder="เพรชตะวัน"
                                         className="w-full h-10 px-3 rounded-xl bg-[#f5f5f7] focus:bg-white border border-black/[0.08] focus:border-purple-500 text-xs font-[k-regular] text-[#1d1d1f] outline-none transition-colors"
                                     />
                                 </div>
 
                                 <div className="space-y-1.5">
                                     <label className="block font-[k-medium] text-xs text-[#1d1d1f]">
-                                        ชื่อจริงเพิ่มเติม (ไม่บังคับ)
+                                        นามสกุล
                                     </label>
                                     <input
                                         type="text"
@@ -1346,7 +1326,7 @@ export default function DashboardPage() {
                                         onChange={(e) =>
                                             setStaffForm((prev) => ({ ...prev, first_name: e.target.value }))
                                         }
-                                        placeholder="ชื่อ-นามสกุลจริง"
+                                        placeholder="รักงาม"
                                         className="w-full h-10 px-3 rounded-xl bg-[#f5f5f7] focus:bg-white border border-black/[0.08] focus:border-purple-500 text-xs font-[k-regular] text-[#1d1d1f] outline-none transition-colors"
                                     />
                                 </div>
@@ -1354,32 +1334,44 @@ export default function DashboardPage() {
 
                             <div className="space-y-1.5">
                                 <label className="block font-[k-medium] text-xs text-[#1d1d1f]">
-                                    ระดับสิทธิ์การใช้งาน (Role)
+                                    ระดับสิทธิ์การใช้งาน
                                 </label>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-3 gap-2">
                                     <button
                                         type="button"
                                         onClick={() => setStaffForm((prev) => ({ ...prev, role: 0 }))}
                                         className={cn(
-                                            "h-10 px-3 rounded-xl border text-xs font-[k-medium] cursor-pointer transition-all",
+                                            "h-10 px-2 rounded-xl border text-xs font-[k-medium] cursor-pointer transition-all",
                                             staffForm.role === 0
                                                 ? "bg-[#1d1d1f] text-white border-[#1d1d1f]"
                                                 : "bg-[#f5f5f7] text-[#1d1d1f] border-black/[0.08] hover:bg-black/[0.06]"
                                         )}
                                     >
-                                        Role 0 • เจ้าหน้าที่ทั่วไป
+                                        ทั่วไป (Role 0)
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setStaffForm((prev) => ({ ...prev, role: 1 }))}
                                         className={cn(
-                                            "h-10 px-3 rounded-xl border text-xs font-[k-medium] cursor-pointer transition-all",
+                                            "h-10 px-2 rounded-xl border text-xs font-[k-medium] cursor-pointer transition-all",
                                             staffForm.role === 1
+                                                ? "bg-blue-600 text-white border-blue-600"
+                                                : "bg-[#f5f5f7] text-[#1d1d1f] border-black/[0.08] hover:bg-black/[0.06]"
+                                        )}
+                                    >
+                                        ดู Dashboard (Role 1)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setStaffForm((prev) => ({ ...prev, role: 2 }))}
+                                        className={cn(
+                                            "h-10 px-2 rounded-xl border text-xs font-[k-medium] cursor-pointer transition-all",
+                                            staffForm.role === 2
                                                 ? "bg-purple-600 text-white border-purple-600"
                                                 : "bg-[#f5f5f7] text-[#1d1d1f] border-black/[0.08] hover:bg-black/[0.06]"
                                         )}
                                     >
-                                        Role 1 • ผู้ดูแลระบบ
+                                        ผู้ดูแลระบบ (Role 2)
                                     </button>
                                 </div>
                             </div>
@@ -1435,12 +1427,9 @@ export default function DashboardPage() {
                     <DialogContent className="sm:max-w-3xl max-h-[88vh] flex flex-col p-0 gap-0 overflow-hidden rounded-3xl bg-white text-[#1d1d1f] border border-black/[0.08] shadow-2xl">
                         <div className="px-6 py-5 border-b border-black/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-12 shrink-0">
                             <div className="flex items-center gap-3">
-                                <div className="size-10 rounded-2xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
-                                    <Users className="size-5" />
-                                </div>
                                 <div>
                                     <DialogTitle className="font-[k-medium] text-lg text-[#1d1d1f]">
-                                        รายชื่อสมาชิกทั้งหมด ({membersList.length.toLocaleString()} คน)
+                                        <p className="font-[k-medium] text-lg text-[#1d1d1f]">รายชื่อสมาชิกทั้งหมด</p>
                                     </DialogTitle>
                                     <DialogDescription className="font-[k-light] text-xs text-[#86868b]">
                                         แสดงข้อมูลสมาชิกทั้งหมดที่ลงทะเบียนในระบบห้องสมุด
@@ -1448,17 +1437,19 @@ export default function DashboardPage() {
                                 </div>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setIsMembersListOpen(false)
-                                    handleOpenMemberModal()
-                                }}
-                                className="h-9 px-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer transition-all active:scale-95 shrink-0"
-                            >
-                                <UserPlus className="size-3.5" />
-                                <span>เพิ่มสมาชิก</span>
-                            </button>
+                            {isRole2 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsMembersListOpen(false)
+                                        handleOpenMemberModal()
+                                    }}
+                                    className="h-9 px-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-[k-medium] inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer transition-all active:scale-95 shrink-0"
+                                >
+                                    <UserPlus className="size-3.5" />
+                                    <span>เพิ่มสมาชิก</span>
+                                </button>
+                            )}
                         </div>
 
                         <div className="px-6 py-3 border-b border-black/[0.05] bg-[#f5f5f7]/60 shrink-0">
@@ -1585,12 +1576,9 @@ export default function DashboardPage() {
                     <DialogContent className="sm:max-w-4xl max-h-[88vh] flex flex-col p-0 gap-0 overflow-hidden rounded-3xl bg-white text-[#1d1d1f] border border-black/[0.08] shadow-2xl">
                         <div className="px-6 py-5 border-b border-black/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-12 shrink-0">
                             <div className="flex items-center gap-3">
-                                <div className="size-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
-                                    <BookOpen className="size-5" />
-                                </div>
                                 <div>
                                     <DialogTitle className="font-[k-medium] text-lg text-[#1d1d1f]">
-                                        รายการหนังสือทั้งหมด ({booksList.length.toLocaleString()} เรื่อง)
+                                        <p className="font-[k-medium] text-lg text-[#1d1d1f]">รายการหนังสือทั้งหมด</p>
                                     </DialogTitle>
                                     <DialogDescription className="font-[k-light] text-xs text-[#86868b]">
                                         แสดงชื่อหนังสือ ผู้แต่ง เลขเรียกหนังสือ จำนวนตัวเล่ม และสถานะทั้งหมดในระบบ

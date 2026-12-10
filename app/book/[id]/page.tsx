@@ -148,7 +148,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
     const [error, setError] = useState<string | null>(null)
     const [activeTab, setActiveTab] = useState<"bibliographic" | "copies" | "marc" | "history">("bibliographic")
     const [user, setUser] = useState<any>(null)
-    const isRole1 = Boolean(user && (Number(user.role) === 1 || user.role === 1 || user.role === "1"))
+    const isRole2 = Boolean(user && (Number(user.role) === 2 || user.role === 2 || user.role === "2"))
     const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false)
 
     // Modal state for adding a new copy
@@ -157,7 +157,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
     const [newCopyDesc, setNewCopyDesc] = useState<string>("")
     const [isAddingCopy, setIsAddingCopy] = useState<boolean>(false)
 
-    // Modal state for editing an existing copy's barcode (เฉพาะ Role 1)
+    // Modal state for editing an existing copy's barcode (เฉพาะ Role 2)
     const [copyToEdit, setCopyToEdit] = useState<BookDetailData["copies"][number] | null>(null)
     const [editCopyBarcode, setEditCopyBarcode] = useState<string>("")
     const [isEditCopyOpen, setIsEditCopyOpen] = useState<boolean>(false)
@@ -202,14 +202,14 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
         fetchBook()
     }, [fetchBook, router])
 
-    // Edit Book State (เฉพาะ Role 1)
+    // Edit Book State (เฉพาะ Role 2)
     const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false)
 
-    // Toggle status (รอตรวจสอบ <-> เสร็จสิ้น - เฉพาะ Role 1)
+    // Toggle status (รอตรวจสอบ <-> เสร็จสิ้น - เฉพาะ Role 2)
     const handleToggleStatus = async () => {
         if (!book) return
-        if (!isRole1) {
-            toast.error("เฉพาะผู้ใช้งาน Role 1 เท่านั้นที่สามารถตรวจสอบ/อนุมัติหนังสือได้")
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ใช้งาน Role 2 เท่านั้นที่สามารถตรวจสอบ/อนุมัติหนังสือได้")
             return
         }
         const nextStatus = book.status === "เสร็จสิ้น" ? "รอตรวจสอบ" : "เสร็จสิ้น"
@@ -259,12 +259,12 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
         }
     }
 
-    // Edit copy barcode (เฉพาะ Role 1)
+    // Edit copy barcode (เฉพาะ Role 2)
     const handleUpdateCopyBarcode = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!book?.bibid || !copyToEdit) return
-        if (!isRole1) {
-            toast.error("เฉพาะผู้ใช้งาน Role 1 เท่านั้นที่สามารถแก้ไขหมายเลขบาร์โค้ดได้")
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ใช้งาน Role 2 เท่านั้นที่สามารถแก้ไขหมายเลขบาร์โค้ดได้")
             setIsEditCopyOpen(false)
             return
         }
@@ -304,8 +304,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
     const handleDeleteCopy = async () => {
         if (!book?.bibid || !copyToDelete) return
-        if (!isRole1) {
-            toast.error("เฉพาะผู้ใช้งาน Role 1 เท่านั้นที่สามารถลบตัวเล่มได้")
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ใช้งาน Role 2 เท่านั้นที่สามารถลบตัวเล่มได้")
             setIsDeleteCopyOpen(false)
             return
         }
@@ -340,8 +340,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
     const handleDeleteBook = async () => {
         if (!book?.bibid) return
-        if (!isRole1) {
-            toast.error("เฉพาะผู้ใช้งาน Role 1 เท่านั้นที่สามารถลบหนังสือได้")
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ใช้งาน Role 2 เท่านั้นที่สามารถลบหนังสือได้")
             setIsDeleteDialogOpen(false)
             return
         }
@@ -538,7 +538,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
                                             {/* Action Buttons Row */}
                                             <div className="pt-2 flex flex-wrap items-center gap-2.5">
-                                                {isRole1 && (
+                                                {isRole2 && (
                                                     book.status === "รอตรวจสอบ" ? (
                                                         <Button
                                                             onClick={handleToggleStatus}
@@ -569,7 +569,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                                     )
                                                 )}
 
-                                                {isRole1 && (
+                                                {isRole2 && (
                                                     <Button
                                                         variant="outline"
                                                         onClick={() => setIsEditModalOpen(true)}
@@ -694,7 +694,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                                         </span>
                                                     </div>
                                                     <div className="space-y-1">
-                                                        <span className="text-xs text-muted-foreground font-[k-light] block">ขนาดตัวเล่ม</span>
+                                                        <span className="text-xs text-muted-foreground font-[k-light] block">ราคา</span>
                                                         <span className="font-[k-medium] text-foreground">
                                                             {book.marc.physicalSize || "-"}
                                                         </span>
@@ -859,7 +859,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                                                 <th className="px-4 py-3">ผู้ลงรายการ</th>
                                                                 <th className="px-4 py-3">สถานะตัวเล่ม</th>
                                                                 <th className="px-4 py-3">วันที่ขึ้นทะเบียน</th>
-                                                                {isRole1 && <th className="px-4 py-3 text-center">จัดการ</th>}
+                                                                {isRole2 && <th className="px-4 py-3 text-center">จัดการ</th>}
                                                             </tr>
                                                         </thead>
                                                         <tbody className="divide-y divide-border font-[k-regular]">
@@ -913,7 +913,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                                                     <td className="px-4 py-3 text-xs text-muted-foreground">
                                                                         {formatDate(c.create_dt)}
                                                                     </td>
-                                                                    {isRole1 && (
+                                                                    {isRole2 && (
                                                                         <td className="px-4 py-3 text-center">
                                                                             <div className="inline-flex items-center justify-center gap-1">
                                                                                 <Button
@@ -1087,8 +1087,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                         </div>
                                     )}
 
-                                    {/* โซนอันตราย (Danger Zone - เฉพาะ Role 1) */}
-                                    {isRole1 && (
+                                    {/* โซนอันตราย (Danger Zone - เฉพาะ Role 2) */}
+                                    {isRole2 && (
                                         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 md:p-6 mt-6">
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                                 <div className="space-y-1">
@@ -1194,7 +1194,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                 </DialogContent>
             </Dialog>
 
-            {/* Modal: Edit Copy Barcode (เฉพาะ Role 1) */}
+            {/* Modal: Edit Copy Barcode (เฉพาะ Role 2) */}
             <Dialog open={isEditCopyOpen} onOpenChange={(open) => {
                 if (!isUpdatingCopy) {
                     setIsEditCopyOpen(open)
@@ -1210,7 +1210,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                             <span>แก้ไขหมายเลขบาร์โค้ด (ฉบับที่ {copyToEdit?.copyid})</span>
                         </DialogTitle>
                         <DialogDescription className="font-[k-light] text-xs text-muted-foreground">
-                            แก้ไขหมายเลขบาร์โค้ดของหนังสือ &ldquo;{book?.title}&rdquo; (เฉพาะผู้ดูแลระบบ Role 1)
+                            แก้ไขหมายเลขบาร์โค้ดของหนังสือ &ldquo;{book?.title}&rdquo; (เฉพาะผู้ดูแลระบบ Role 2)
                         </DialogDescription>
                     </DialogHeader>
 
@@ -1469,7 +1469,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                 </DialogContent>
             </Dialog>
 
-            {/* Modal แก้ไขข้อมูลหนังสือ (เฉพาะ Role 1) */}
+            {/* Modal แก้ไขข้อมูลหนังสือ (เฉพาะ Role 2) */}
             <EditBookDialog
                 open={isEditModalOpen}
                 onOpenChange={setIsEditModalOpen}

@@ -91,7 +91,7 @@ export function LoginForm({
           <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <IdCard className="size-6" />
           </div>
-          <CardTitle className="text-2xl font-[k-medium]">เข้าสู่ระบบ</CardTitle>
+          <CardTitle className="text-2xl font-[k-medium]"><p className="text-2xl font-[k-medium]">เข้าสู่ระบบ</p></CardTitle>
           <CardDescription className="text-sm">
             กรุณากรอกรหัสนักศึกษาเพื่อเข้าสู่ระบบ
           </CardDescription>

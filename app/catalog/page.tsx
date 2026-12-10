@@ -211,6 +211,7 @@ const INITIAL_FORM_DATA = {
     physicalFormat: "", // 300 ลักษณะทางกายภาพ - ลักษณะรูปเล่ม
     physicalSize: "", // 300 ลักษณะทางกายภาพ - ขนาด
     accompanyingMaterial: "", // 300 ลักษณะทางกายภาพ - Accompanying material
+    seriesStatement: "", // 490 แถลงชุด (Series)
     termsOfAvailability: "", // 020 Terms of availability
     purchasePrice: "", // 541 Purchase price
 }
@@ -288,7 +289,7 @@ const Catalog = () => {
     let router = useRouter()
 
     const [user, setUser] = React.useState<any>(null)
-    const isRole1 = Boolean(user && (Number(user.role) === 1 || user.role === 1 || user.role === "1"))
+    const isRole2 = Boolean(user && (Number(user.role) === 2 || user.role === 2 || user.role === "2"))
 
     const [activeMenu, setActiveMenu] = React.useState<string>("catalog-new")
     const [isCatalogSubMenuOpen, setIsCatalogSubMenuOpen] = React.useState<boolean>(true)
@@ -434,13 +435,13 @@ const Catalog = () => {
     const [isAddingCopyFromDuplicate, setIsAddingCopyFromDuplicate] = React.useState<boolean>(false)
     const [duplicateCopyBarcode, setDuplicateCopyBarcode] = React.useState<string>("")
 
-    // State สำหรับ Modal แก้ไขข้อมูลหนังสือ (Edit Book - เฉพาะ Role 1)
+    // State สำหรับ Modal แก้ไขข้อมูลหนังสือ (Edit Book - เฉพาะ Role 2)
     const [editingBibid, setEditingBibid] = React.useState<number | null>(null)
     const [isEditDialogOpen, setIsEditDialogOpen] = React.useState<boolean>(false)
 
     const handleOpenEdit = (bibid: number) => {
-        if (!isRole1) {
-            toast.error("คุณไม่มีสิทธิ์ในการแก้ไขข้อมูล (เฉพาะ Role 1)")
+        if (!isRole2) {
+            toast.error("คุณไม่มีสิทธิ์ในการแก้ไขข้อมูล (เฉพาะ Role 2)")
             return
         }
         setEditingBibid(bibid)
@@ -452,11 +453,11 @@ const Catalog = () => {
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState<boolean>(false)
     const [isDeleting, setIsDeleting] = React.useState<boolean>(false)
 
-    // ฟังก์ชันลบหนังสือและฉบับทั้งหมด (เฉพาะ Role 1)
+    // ฟังก์ชันลบหนังสือและฉบับทั้งหมด (เฉพาะ Role 2)
     const handleDeleteBook = async () => {
         if (!bookToDelete?.bibid) return
-        if (!isRole1) {
-            toast.error("คุณไม่มีสิทธิ์ในการลบข้อมูล (เฉพาะ Role 1)")
+        if (!isRole2) {
+            toast.error("คุณไม่มีสิทธิ์ในการลบข้อมูล (เฉพาะ Role 2)")
             setIsDeleteDialogOpen(false)
             return
         }
@@ -578,10 +579,10 @@ const Catalog = () => {
         }
     }, [currentPage, statusFilter, debouncedSearch, searchField])
 
-    // ฟังก์ชันสลับ/อัปเดตสถานะการตรวจสอบ (รอตรวจสอบ <-> เสร็จสิ้น - เฉพาะ Role 1)
+    // ฟังก์ชันสลับ/อัปเดตสถานะการตรวจสอบ (รอตรวจสอบ <-> เสร็จสิ้น - เฉพาะ Role 2)
     const handleToggleStatus = async (bibid: number, currentStatus: string) => {
-        if (!isRole1) {
-            toast.error("เฉพาะผู้ใช้งาน Role 1 เท่านั้นที่สามารถตรวจสอบ/เปลี่ยนสถานะหนังสือได้")
+        if (!isRole2) {
+            toast.error("เฉพาะผู้ใช้งาน Role 2 เท่านั้นที่สามารถตรวจสอบ/เปลี่ยนสถานะหนังสือได้")
             return
         }
         const nextStatus = currentStatus === "เสร็จสิ้น" ? "รอตรวจสอบ" : "เสร็จสิ้น"
@@ -713,12 +714,17 @@ const Catalog = () => {
                 status: "รอตรวจสอบ", // เมื่อเพิ่มหนังสือเข้าไป สถานะการตรวจสอบจะเป็น รอตรวจสอบ เสมอ
                 callNumber: effectiveCallNumber,
                 userid: user?.userid || 1,
-                customTags: customTags
-                    .filter((t) => t.tag && t.value.trim() !== "")
-                    .map((t) => ({
-                        tag: t.tag,
-                        value: t.value.trim(),
-                    })),
+                customTags: [
+                    ...(formData.seriesStatement?.trim()
+                        ? [{ tag: "490", value: formData.seriesStatement.trim() }]
+                        : []),
+                    ...customTags
+                        .filter((t) => t.tag && t.value.trim() !== "")
+                        .map((t) => ({
+                            tag: t.tag,
+                            value: t.value.trim(),
+                        })),
+                ],
             }
 
             const response = await playbook.addbook(submissionData)
@@ -951,6 +957,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                 }
 
                 const physical = getTag("300", "300_1", "300_a", "physicalExtent", "pages")
+                const seriesStatement = getTag("490", "490_1", "490_a", "seriesStatement", "series")
                 const subject1 = getTag("650_1", "650", "subject1", "subject")
                 const subject2 = getTag("650_2", "subject2")
                 const coAuthor1 = getTag("700_1", "700", "coAuthor1", "coauthor1")
@@ -967,6 +974,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                     "260_2": publisher,
                     "260_3": pubYear,
                     "300": physical,
+                    "490": seriesStatement,
                     "650_1": subject1,
                     "650_2": subject2,
                     "700_1": coAuthor1,
@@ -990,6 +998,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                     publisher: publisher || "",
                     publicationYear: pubYear || "",
                     physicalExtent: physical || "",
+                    seriesStatement: seriesStatement || "",
                     subject1: subject1 || "",
                     subject2: subject2 || "",
                     coAuthor1: coAuthor1 || "",
@@ -1009,6 +1018,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                     "260_2", "260_b", "publisher", "press",
                     "260_3", "260_c", "publicationYear", "year", "date",
                     "300", "300_1", "300_a", "physicalExtent", "pages",
+                    "490", "490_1", "490_a", "seriesStatement", "series",
                     "650_1", "650", "subject1", "subject",
                     "650_2", "subject2",
                     "700_1", "700", "coAuthor1", "coauthor1",
@@ -1201,441 +1211,410 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                     {/* Main Dashboard / Catalog Content */}
                     <main className="flex-1 p-4 md:p-6">
                         {activeMenu === "midnight-rules" ? (
-                            <div className="mx-auto max-w-6xl space-y-6">
-                                <div className="flex flex-col gap-2 rounded-xl border bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-transparent p-5">
-                                    <div className="flex items-center gap-2">
-                                        <Moon className="size-5 text-indigo-600 dark:text-indigo-400" />
-                                        <h2 className="font-[k-medium] text-lg md:text-xl text-foreground">
-                                            กฎการลงหนังสือหลังเที่ยงคืน
-                                        </h2>
-                                    </div>
-                                    <p className="font-[k-light] text-sm text-muted-foreground">
-                                        คู่มือและข้อปฏิบัติสำหรับการลงรายการทรัพยากรสารสนเทศในช่วงเวลาหลังเที่ยงคืน (พื้นที่สำหรับแสดงรูป Infographic ขนาดใหญ่)
-                                    </p>
-                                </div>
-
-                                {/* รูป Infographic กฎการลงหนังสือหลังเที่ยงคืน */}
-                                <div className="overflow-hidden rounded-2xl border bg-card p-3 md:p-5 shadow-xs">
-                                    <img
-                                        src="/infographic/info.webp"
-                                        alt="กฎการลงหนังสือหลังเที่ยงคืน"
-                                        className="w-full h-auto rounded-xl object-contain mx-auto"
-                                    />
-                                </div>
+                            <div className="mx-auto max-w-6xl space-y-6 flex justify-center items-center">
+                                <p className="font-[k-light]">ข้อมูลจะแสดงในวันไปค่าย</p>
                             </div>
                         ) : (
                             <div className="mx-auto max-w-6xl space-y-6">
-                            {/* Welcome Banner */}
-                            <div className="flex flex-col gap-2 rounded-xl border bg-gradient-to-r from-purple-500/10 via-violet-500/5 to-transparent p-5">
-                                <div className="flex items-center gap-2">
-                                    <Sparkles className="size-5 text-purple-600 dark:text-purple-400" />
-                                    <h2 className="font-[k-medium] text-lg md:text-xl text-foreground">
-                                        ยินดีต้อนรับสู่ระบบลงรายการทรัพยากรสารสนเทศ
-                                    </h2>
-                                </div>
-                                <p className="font-[k-light] text-sm text-muted-foreground">
-                                    โครงการผ้าป่าหนังสือสร้างห้องสมุด โรงเรียนวัดห้วยแก้ว
-                                </p>
-                            </div>
 
-                            {/* Recent Catalog Items Table */}
-                            <div className="rounded-xl border bg-card shadow-xs">
-                                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-b">
-                                    <div>
-                                        <h3 className="font-[k-medium] text-base">รายการหนังสือในระบบ</h3>
-                                        <p className="font-[k-light] text-xs text-muted-foreground">
-                                            ตรวจสอบและจัดการข้อมูลทางบรรณานุกรมในฐานข้อมูล ({totalFilteredCount} รายการ)
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        {/* Filter Buttons */}
-                                        <div className="flex items-center bg-muted/60 p-1 rounded-lg border text-xs font-[k-medium]">
-                                            <button
-                                                type="button"
-                                                onClick={() => setStatusFilter("all")}
-                                                className={cn(
-                                                    "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-                                                    statusFilter === "all"
-                                                        ? "bg-background text-foreground shadow-xs font-[k-medium]"
-                                                        : "text-muted-foreground hover:text-foreground"
-                                                )}
-                                            >
-                                                <span>ทั้งหมด</span>
-                                                <span className="font-mono text-[10px] bg-muted px-1.5 py-0.2 rounded-full border">{stats.totalTitles}</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setStatusFilter("pending")}
-                                                className={cn(
-                                                    "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-                                                    statusFilter === "pending"
-                                                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 shadow-xs font-[k-medium]"
-                                                        : "text-muted-foreground hover:text-foreground"
-                                                )}
-                                            >
-                                                <Clock className="size-3 text-amber-600" />
-                                                <span>รอตรวจสอบ</span>
-                                                <span className="font-mono text-[10px] bg-amber-500/20 text-amber-700 dark:text-amber-400 px-1.5 py-0.2 rounded-full font-bold">{stats.pendingTitles}</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setStatusFilter("completed")}
-                                                className={cn(
-                                                    "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
-                                                    statusFilter === "completed"
-                                                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 shadow-xs font-[k-medium]"
-                                                        : "text-muted-foreground hover:text-foreground"
-                                                )}
-                                            >
-                                                <CheckCircle2 className="size-3 text-emerald-600" />
-                                                <span>เสร็จสิ้น</span>
-                                                <span className="font-mono text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.2 rounded-full font-bold">{stats.completedTitles}</span>
-                                            </button>
+                                {/* Recent Catalog Items Table */}
+                                <div className="rounded-xl border bg-card shadow-xs">
+                                    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-b">
+                                        <div>
+                                            <h3 className="font-[k-medium] text-base">รายการหนังสือในระบบ</h3>
+                                            <p className="font-[k-light] text-xs text-muted-foreground">
+                                                ตรวจสอบและจัดการข้อมูลทางบรรณานุกรมในฐานข้อมูล ({totalFilteredCount} รายการ)
+                                            </p>
                                         </div>
-
-                                        <Button
-                                            size="sm"
-                                            onClick={() => {
-                                                setFormData(getInitialFormData())
-                                                setPendingCoverPath("")
-                                                setCustomTags([])
-                                                setIsModalOpen(true)
-                                            }}
-                                            className="font-[k-medium] cursor-pointer"
-                                        >
-                                            <PlusCircle className="mr-1.5 size-4" />
-                                            เพิ่มรายการใหม่
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                {/* แถบค้นหาหนังสือ (Search Bar: ชื่อเรื่อง / ผู้แต่ง / ISBN + กรองสถานะ) */}
-                                <div className="flex flex-col gap-3 px-4 py-3 bg-muted/20 border-b sm:flex-row sm:items-center">
-                                    {/* ช่องพิมพ์คำค้นหา */}
-                                    <div className="relative flex-1">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-                                        <Input
-                                            type="text"
-                                            value={searchQuery}
-                                            onChange={(e) => setSearchQuery(e.target.value)}
-                                            placeholder={
-                                                searchField === "title"
-                                                    ? "ค้นหาด้วยชื่อเรื่อง..."
-                                                    : searchField === "author"
-                                                        ? "ค้นหาด้วยชื่อผู้แต่ง..."
-                                                        : searchField === "isbn"
-                                                            ? "ค้นหาด้วยหมายเลข ISBN..."
-                                                            : "ค้นหาจากชื่อเรื่อง, ชื่อผู้แต่ง หรือหมายเลข ISBN..."
-                                            }
-                                            className="pl-9 pr-9 h-9 text-sm font-[k-regular] bg-background"
-                                        />
-                                        {searchQuery && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setSearchQuery("")}
-                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5 rounded-full hover:bg-muted"
-                                                title="ล้างคำค้นหา"
-                                            >
-                                                <X className="size-3.5" />
-                                            </button>
-                                        )}
-                                    </div>
-
-                                    {/* ตัวเลือกขอบเขตการค้นหา และ ตัวเลือกสถานะ */}
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        {/* เลือกฟิลด์ที่จะค้นหา */}
-                                        <Select
-                                            value={searchField}
-                                            onValueChange={(val) => setSearchField((val as any) || "all")}
-                                        >
-                                            <SelectTrigger className="h-9 w-[165px] text-xs font-[k-medium] bg-background cursor-pointer">
-                                                <SelectValue placeholder="ค้นหาจาก">
-                                                    {searchField === "all"
-                                                        ? "ค้นจาก: ทั้งหมด"
-                                                        : searchField === "title"
-                                                            ? "ค้นจาก: ชื่อเรื่อง"
-                                                            : searchField === "author"
-                                                                ? "ค้นจาก: ชื่อผู้แต่ง"
-                                                                : "ค้นจาก: ISBN"}
-                                                </SelectValue>
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="all" className="text-xs font-[k-regular] cursor-pointer">
-                                                    ทั้งหมด (ชื่อเรื่อง / ผู้แต่ง / ISBN)
-                                                </SelectItem>
-                                                <SelectItem value="title" className="text-xs font-[k-regular] cursor-pointer">
-                                                    เฉพาะชื่อเรื่อง
-                                                </SelectItem>
-                                                <SelectItem value="author" className="text-xs font-[k-regular] cursor-pointer">
-                                                    เฉพาะชื่อผู้แต่ง
-                                                </SelectItem>
-                                                <SelectItem value="isbn" className="text-xs font-[k-regular] cursor-pointer">
-                                                    เฉพาะหมายเลข ISBN
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-
-                                        {/* เลือกสถานะ (ทั้งหมด / รอตรวจสอบ / ตรวจสอบแล้ว) */}
-                                        <Select
-                                            value={statusFilter}
-                                            onValueChange={(val) => setStatusFilter((val as any) || "all")}
-                                        >
-                                            <SelectTrigger className="h-9 w-[160px] text-xs font-[k-medium] bg-background cursor-pointer">
-                                                <SelectValue placeholder="สถานะ">
-                                                    {statusFilter === "all"
-                                                        ? "สถานะ: ทั้งหมด"
-                                                        : statusFilter === "pending"
-                                                            ? "สถานะ: รอตรวจสอบ"
-                                                            : "สถานะ: ตรวจสอบแล้ว"}
-                                                </SelectValue>
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="all" className="text-xs font-[k-regular] cursor-pointer">
-                                                    ทั้งหมด ({stats.totalTitles})
-                                                </SelectItem>
-                                                <SelectItem value="pending" className="text-xs font-[k-regular] cursor-pointer">
-                                                    รอตรวจสอบ ({stats.pendingTitles})
-                                                </SelectItem>
-                                                <SelectItem value="completed" className="text-xs font-[k-regular] cursor-pointer">
-                                                    ตรวจสอบแล้ว ({stats.completedTitles})
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left text-sm">
-                                        <thead className="bg-muted/50 text-xs font-[k-medium] text-muted-foreground">
-                                            <tr>
-                                                <th className="px-4 py-3">ชื่อเรื่อง</th>
-                                                <th className="px-4 py-3">ผู้แต่ง</th>
-                                                <th className="px-4 py-3">ISBN</th>
-                                                <th className="px-4 py-3 text-center">จำนวนเล่ม</th>
-                                                <th className="px-4 py-3">วันที่ลงรายการ</th>
-                                                <th className="px-4 py-3">สถานะ</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-border">
-                                            {paginatedItems.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground font-[k-light]">
-                                                        {searchQuery.trim() ? (
-                                                            <div className="flex flex-col items-center gap-2">
-                                                                <span>
-                                                                    ไม่พบรายการหนังสือที่ตรงกับคำค้นหา <strong className="text-foreground font-[k-medium]">&quot;{searchQuery}&quot;</strong>
-                                                                </span>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() => {
-                                                                        setSearchQuery("")
-                                                                        setSearchField("all")
-                                                                    }}
-                                                                    className="h-7 text-xs font-[k-regular] cursor-pointer mt-1"
-                                                                >
-                                                                    ล้างการค้นหา
-                                                                </Button>
-                                                            </div>
-                                                        ) : statusFilter === "pending"
-                                                            ? "ไม่มีรายการหนังสือที่รอตรวจสอบในขณะนี้"
-                                                            : statusFilter === "completed"
-                                                                ? "ยังไม่มีรายการที่ได้รับการอนุมัติ"
-                                                                : "ยังไม่มีรายการหนังสือในฐานข้อมูล"}
-                                                    </td>
-                                                </tr>
-                                            ) : (
-                                                paginatedItems.map((item) => (
-                                                    <tr
-                                                        key={item.id}
-                                                        onClick={() => router.push(`/book/${item.bibid}`)}
-                                                        className="hover:bg-muted/50 cursor-pointer transition-colors group"
-                                                        title={`คลิกเพื่อดูรายละเอียด: ${item.title}`}
-                                                    >
-                                                        <td className="px-4 py-3 font-[k-medium] text-foreground max-w-xs">
-                                                            <div className="font-[k-medium] text-foreground group-hover:text-primary transition-colors truncate">
-                                                                {item.title}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-muted-foreground font-[k-light]">
-                                                            {item.author}
-                                                        </td>
-                                                        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                                                            {item.isbn}
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center">
-                                                            <div className="inline-flex flex-col items-center">
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className={cn(
-                                                                        "font-mono text-xs px-2 py-0.5 font-medium flex items-center gap-1",
-                                                                        (item.copyCount || 1) > 1
-                                                                            ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
-                                                                            : "bg-muted text-muted-foreground"
-                                                                    )}
-                                                                >
-                                                                    <Copy className="size-3" />
-                                                                    <span>{item.copyCount || 1} เล่ม</span>
-                                                                </Badge>
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-xs text-muted-foreground font-[k-light]">
-                                                            {item.date}
-                                                        </td>
-                                                        <td className="px-4 py-3" onClick={(e) => {
-                                                            if (isRole1) {
-                                                                e.stopPropagation()
-                                                                handleToggleStatus(item.bibid, item.status)
-                                                            }
-                                                        }}>
-                                                            <Badge
-                                                                variant="outline"
-                                                                className={cn(
-                                                                    "text-xs font-[k-medium] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full transition-all select-none",
-                                                                    item.status === "เสร็จสิ้น"
-                                                                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                                                        : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
-                                                                    isRole1
-                                                                        ? "cursor-pointer hover:scale-105 hover:ring-2 hover:ring-primary/20 active:scale-95"
-                                                                        : "cursor-default opacity-85"
-                                                                )}
-                                                                title={
-                                                                    isRole1
-                                                                        ? `คลิกเพื่อเปลี่ยนสถานะเป็น "${item.status === "เสร็จสิ้น" ? "รอตรวจสอบ" : "เสร็จสิ้น"}"`
-                                                                        : "สถานะหนังสือ"
-                                                                }
-                                                            >
-                                                                {isUpdatingStatus === item.bibid ? (
-                                                                    <Loader2 className="size-3 animate-spin text-muted-foreground" />
-                                                                ) : item.status === "เสร็จสิ้น" ? (
-                                                                    <CheckCircle2 className="size-3 text-emerald-500" />
-                                                                ) : (
-                                                                    <Clock className="size-3 text-amber-500" />
-                                                                )}
-                                                                <span>{item.status}</span>
-                                                            </Badge>
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* ส่วนแบ่งหน้า (Pagination: แสดงหน้าละ 20 รายการ) */}
-                                {totalFilteredCount > 0 && (
-                                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t bg-muted/10 text-xs">
-                                        <div className="text-muted-foreground font-[k-light]">
-                                            แสดงรายการที่{" "}
-                                            <span className="font-mono font-medium text-foreground">
-                                                {(safeCurrentPage - 1) * ITEMS_PER_PAGE + 1}
-                                            </span>{" "}
-                                            -{" "}
-                                            <span className="font-mono font-medium text-foreground">
-                                                {Math.min(safeCurrentPage * ITEMS_PER_PAGE, totalFilteredCount)}
-                                            </span>{" "}
-                                            จากทั้งหมด{" "}
-                                            <span className="font-mono font-medium text-foreground">
-                                                {totalFilteredCount}
-                                            </span>{" "}
-                                            รายการ (หน้า {safeCurrentPage}/{totalPages})
-                                        </div>
-
-                                        <div className="flex items-center gap-1">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={safeCurrentPage <= 1}
-                                                onClick={() => setCurrentPage(1)}
-                                                className="h-8 w-8 p-0 cursor-pointer"
-                                                title="หน้าแรก"
-                                            >
-                                                <ChevronsLeft className="size-3.5" />
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={safeCurrentPage <= 1}
-                                                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                                                className="h-8 px-2.5 cursor-pointer font-[k-regular] text-xs flex items-center gap-1"
-                                            >
-                                                <ChevronLeft className="size-3.5" />
-                                                <span className="hidden sm:inline">ก่อนหน้า</span>
-                                            </Button>
-
-                                            {/* หมายเลขหน้า */}
-                                            <div className="flex items-center gap-1 mx-1">
-                                                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                                                    .filter((page) => {
-                                                        if (totalPages <= 5) return true
-                                                        if (page === 1 || page === totalPages) return true
-                                                        return Math.abs(page - safeCurrentPage) <= 1
-                                                    })
-                                                    .reduce<Array<number | string>>((acc, page, idx, arr) => {
-                                                        if (idx > 0 && page - (arr[idx - 1] as number) > 1) {
-                                                            acc.push(`ellipsis-${page}`)
-                                                        }
-                                                        acc.push(page)
-                                                        return acc
-                                                    }, [])
-                                                    .map((item) =>
-                                                        typeof item === "string" ? (
-                                                            <span
-                                                                key={item}
-                                                                className="px-1.5 text-muted-foreground font-mono select-none"
-                                                            >
-                                                                ...
-                                                            </span>
-                                                        ) : (
-                                                            <Button
-                                                                key={item}
-                                                                type="button"
-                                                                variant={safeCurrentPage === item ? "default" : "outline"}
-                                                                size="sm"
-                                                                onClick={() => setCurrentPage(item)}
-                                                                className={cn(
-                                                                    "h-8 min-w-8 px-2 font-mono text-xs cursor-pointer",
-                                                                    safeCurrentPage === item
-                                                                        ? "bg-primary text-primary-foreground font-bold shadow-xs"
-                                                                        : "text-muted-foreground hover:text-foreground"
-                                                                )}
-                                                            >
-                                                                {item}
-                                                            </Button>
-                                                        )
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {/* Filter Buttons */}
+                                            <div className="flex items-center bg-muted/60 p-1 rounded-lg border text-xs font-[k-medium]">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStatusFilter("all")}
+                                                    className={cn(
+                                                        "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
+                                                        statusFilter === "all"
+                                                            ? "bg-background text-foreground shadow-xs font-[k-medium]"
+                                                            : "text-muted-foreground hover:text-foreground"
                                                     )}
+                                                >
+                                                    <span>ทั้งหมด</span>
+                                                    <span className="font-mono text-[10px] bg-muted px-1.5 py-0.2 rounded-full border">{stats.totalTitles}</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStatusFilter("pending")}
+                                                    className={cn(
+                                                        "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
+                                                        statusFilter === "pending"
+                                                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 shadow-xs font-[k-medium]"
+                                                            : "text-muted-foreground hover:text-foreground"
+                                                    )}
+                                                >
+                                                    <Clock className="size-3 text-amber-600" />
+                                                    <span>รอตรวจสอบ</span>
+                                                    <span className="font-mono text-[10px] bg-amber-500/20 text-amber-700 dark:text-amber-400 px-1.5 py-0.2 rounded-full font-bold">{stats.pendingTitles}</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStatusFilter("completed")}
+                                                    className={cn(
+                                                        "px-2.5 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5",
+                                                        statusFilter === "completed"
+                                                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 shadow-xs font-[k-medium]"
+                                                            : "text-muted-foreground hover:text-foreground"
+                                                    )}
+                                                >
+                                                    <CheckCircle2 className="size-3 text-emerald-600" />
+                                                    <span>เสร็จสิ้น</span>
+                                                    <span className="font-mono text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.2 rounded-full font-bold">{stats.completedTitles}</span>
+                                                </button>
                                             </div>
 
                                             <Button
-                                                type="button"
-                                                variant="outline"
                                                 size="sm"
-                                                disabled={safeCurrentPage >= totalPages}
-                                                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                                                className="h-8 px-2.5 cursor-pointer font-[k-regular] text-xs flex items-center gap-1"
+                                                onClick={() => {
+                                                    setFormData(getInitialFormData())
+                                                    setPendingCoverPath("")
+                                                    setCustomTags([])
+                                                    setIsModalOpen(true)
+                                                }}
+                                                className="font-[k-medium] cursor-pointer"
                                             >
-                                                <span className="hidden sm:inline">ถัดไป</span>
-                                                <ChevronRight className="size-3.5" />
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={safeCurrentPage >= totalPages}
-                                                onClick={() => setCurrentPage(totalPages)}
-                                                className="h-8 w-8 p-0 cursor-pointer"
-                                                title="หน้าสุดท้าย"
-                                            >
-                                                <ChevronsRight className="size-3.5" />
+                                                <PlusCircle className="mr-1.5 size-4" />
+                                                เพิ่มรายการใหม่
                                             </Button>
                                         </div>
                                     </div>
-                                )}
+
+                                    {/* แถบค้นหาหนังสือ (Search Bar: ชื่อเรื่อง / ผู้แต่ง / ISBN + กรองสถานะ) */}
+                                    <div className="flex flex-col gap-3 px-4 py-3 bg-muted/20 border-b sm:flex-row sm:items-center">
+                                        {/* ช่องพิมพ์คำค้นหา */}
+                                        <div className="relative flex-1">
+                                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+                                            <Input
+                                                type="text"
+                                                value={searchQuery}
+                                                onChange={(e) => setSearchQuery(e.target.value)}
+                                                placeholder={
+                                                    searchField === "title"
+                                                        ? "ค้นหาด้วยชื่อเรื่อง..."
+                                                        : searchField === "author"
+                                                            ? "ค้นหาด้วยชื่อผู้แต่ง..."
+                                                            : searchField === "isbn"
+                                                                ? "ค้นหาด้วยหมายเลข ISBN..."
+                                                                : "ค้นหาจากชื่อเรื่อง, ชื่อผู้แต่ง หรือหมายเลข ISBN..."
+                                                }
+                                                className="pl-9 pr-9 h-9 text-sm font-[k-regular] bg-background"
+                                            />
+                                            {searchQuery && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSearchQuery("")}
+                                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5 rounded-full hover:bg-muted"
+                                                    title="ล้างคำค้นหา"
+                                                >
+                                                    <X className="size-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {/* ตัวเลือกขอบเขตการค้นหา และ ตัวเลือกสถานะ */}
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {/* เลือกฟิลด์ที่จะค้นหา */}
+                                            <Select
+                                                value={searchField}
+                                                onValueChange={(val) => setSearchField((val as any) || "all")}
+                                            >
+                                                <SelectTrigger className="h-9 w-[165px] text-xs font-[k-medium] bg-background cursor-pointer">
+                                                    <SelectValue placeholder="ค้นหาจาก">
+                                                        {searchField === "all"
+                                                            ? "ค้นจาก: ทั้งหมด"
+                                                            : searchField === "title"
+                                                                ? "ค้นจาก: ชื่อเรื่อง"
+                                                                : searchField === "author"
+                                                                    ? "ค้นจาก: ชื่อผู้แต่ง"
+                                                                    : "ค้นจาก: ISBN"}
+                                                    </SelectValue>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all" className="text-xs font-[k-regular] cursor-pointer">
+                                                        ทั้งหมด (ชื่อเรื่อง / ผู้แต่ง / ISBN)
+                                                    </SelectItem>
+                                                    <SelectItem value="title" className="text-xs font-[k-regular] cursor-pointer">
+                                                        เฉพาะชื่อเรื่อง
+                                                    </SelectItem>
+                                                    <SelectItem value="author" className="text-xs font-[k-regular] cursor-pointer">
+                                                        เฉพาะชื่อผู้แต่ง
+                                                    </SelectItem>
+                                                    <SelectItem value="isbn" className="text-xs font-[k-regular] cursor-pointer">
+                                                        เฉพาะหมายเลข ISBN
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+
+                                            {/* เลือกสถานะ (ทั้งหมด / รอตรวจสอบ / ตรวจสอบแล้ว) */}
+                                            <Select
+                                                value={statusFilter}
+                                                onValueChange={(val) => setStatusFilter((val as any) || "all")}
+                                            >
+                                                <SelectTrigger className="h-9 w-[160px] text-xs font-[k-medium] bg-background cursor-pointer">
+                                                    <SelectValue placeholder="สถานะ">
+                                                        {statusFilter === "all"
+                                                            ? "สถานะ: ทั้งหมด"
+                                                            : statusFilter === "pending"
+                                                                ? "สถานะ: รอตรวจสอบ"
+                                                                : "สถานะ: ตรวจสอบแล้ว"}
+                                                    </SelectValue>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all" className="text-xs font-[k-regular] cursor-pointer">
+                                                        ทั้งหมด ({stats.totalTitles})
+                                                    </SelectItem>
+                                                    <SelectItem value="pending" className="text-xs font-[k-regular] cursor-pointer">
+                                                        รอตรวจสอบ ({stats.pendingTitles})
+                                                    </SelectItem>
+                                                    <SelectItem value="completed" className="text-xs font-[k-regular] cursor-pointer">
+                                                        ตรวจสอบแล้ว ({stats.completedTitles})
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left text-sm">
+                                            <thead className="bg-muted/50 text-xs font-[k-medium] text-muted-foreground">
+                                                <tr>
+                                                    <th className="px-4 py-3">ชื่อเรื่อง</th>
+                                                    <th className="px-4 py-3">ผู้แต่ง</th>
+                                                    <th className="px-4 py-3">ISBN</th>
+                                                    <th className="px-4 py-3 text-center">จำนวนเล่ม</th>
+                                                    <th className="px-4 py-3">วันที่ลงรายการ</th>
+                                                    <th className="px-4 py-3">สถานะ</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-border">
+                                                {paginatedItems.length === 0 ? (
+                                                    <tr>
+                                                        <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground font-[k-light]">
+                                                            {searchQuery.trim() ? (
+                                                                <div className="flex flex-col items-center gap-2">
+                                                                    <span>
+                                                                        ไม่พบรายการหนังสือที่ตรงกับคำค้นหา <strong className="text-foreground font-[k-medium]">&quot;{searchQuery}&quot;</strong>
+                                                                    </span>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        onClick={() => {
+                                                                            setSearchQuery("")
+                                                                            setSearchField("all")
+                                                                        }}
+                                                                        className="h-7 text-xs font-[k-regular] cursor-pointer mt-1"
+                                                                    >
+                                                                        ล้างการค้นหา
+                                                                    </Button>
+                                                                </div>
+                                                            ) : statusFilter === "pending"
+                                                                ? "ไม่มีรายการหนังสือที่รอตรวจสอบในขณะนี้"
+                                                                : statusFilter === "completed"
+                                                                    ? "ยังไม่มีรายการที่ได้รับการอนุมัติ"
+                                                                    : "ยังไม่มีรายการหนังสือในฐานข้อมูล"}
+                                                        </td>
+                                                    </tr>
+                                                ) : (
+                                                    paginatedItems.map((item) => (
+                                                        <tr
+                                                            key={item.id}
+                                                            onClick={() => router.push(`/book/${item.bibid}`)}
+                                                            className="hover:bg-muted/50 cursor-pointer transition-colors group"
+                                                            title={`คลิกเพื่อดูรายละเอียด: ${item.title}`}
+                                                        >
+                                                            <td className="px-4 py-3 font-[k-medium] text-foreground max-w-xs">
+                                                                <div className="font-[k-medium] text-foreground group-hover:text-primary transition-colors truncate">
+                                                                    {item.title}
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-4 py-3 text-muted-foreground font-[k-light]">
+                                                                {item.author}
+                                                            </td>
+                                                            <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                                                                {item.isbn}
+                                                            </td>
+                                                            <td className="px-4 py-3 text-center">
+                                                                <div className="inline-flex flex-col items-center">
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className={cn(
+                                                                            "font-mono text-xs px-2 py-0.5 font-medium flex items-center gap-1",
+                                                                            (item.copyCount || 1) > 1
+                                                                                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                                                                                : "bg-muted text-muted-foreground"
+                                                                        )}
+                                                                    >
+                                                                        <Copy className="size-3" />
+                                                                        <span>{item.copyCount || 1} เล่ม</span>
+                                                                    </Badge>
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-4 py-3 text-xs text-muted-foreground font-[k-light]">
+                                                                {item.date}
+                                                            </td>
+                                                            <td className="px-4 py-3" onClick={(e) => {
+                                                                if (isRole2) {
+                                                                    e.stopPropagation()
+                                                                    handleToggleStatus(item.bibid, item.status)
+                                                                }
+                                                            }}>
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className={cn(
+                                                                        "text-xs font-[k-medium] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full transition-all select-none",
+                                                                        item.status === "เสร็จสิ้น"
+                                                                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                                                            : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+                                                                        isRole2
+                                                                            ? "cursor-pointer hover:scale-105 hover:ring-2 hover:ring-primary/20 active:scale-95"
+                                                                            : "cursor-default opacity-85"
+                                                                    )}
+                                                                    title={
+                                                                        isRole2
+                                                                            ? `คลิกเพื่อเปลี่ยนสถานะเป็น "${item.status === "เสร็จสิ้น" ? "รอตรวจสอบ" : "เสร็จสิ้น"}"`
+                                                                            : "สถานะหนังสือ"
+                                                                    }
+                                                                >
+                                                                    {isUpdatingStatus === item.bibid ? (
+                                                                        <Loader2 className="size-3 animate-spin text-muted-foreground" />
+                                                                    ) : item.status === "เสร็จสิ้น" ? (
+                                                                        <CheckCircle2 className="size-3 text-emerald-500" />
+                                                                    ) : (
+                                                                        <Clock className="size-3 text-amber-500" />
+                                                                    )}
+                                                                    <span>{item.status}</span>
+                                                                </Badge>
+                                                            </td>
+                                                        </tr>
+                                                    ))
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    {/* ส่วนแบ่งหน้า (Pagination: แสดงหน้าละ 20 รายการ) */}
+                                    {totalFilteredCount > 0 && (
+                                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t bg-muted/10 text-xs">
+                                            <div className="text-muted-foreground font-[k-light]">
+                                                แสดงรายการที่{" "}
+                                                <span className="font-mono font-medium text-foreground">
+                                                    {(safeCurrentPage - 1) * ITEMS_PER_PAGE + 1}
+                                                </span>{" "}
+                                                -{" "}
+                                                <span className="font-mono font-medium text-foreground">
+                                                    {Math.min(safeCurrentPage * ITEMS_PER_PAGE, totalFilteredCount)}
+                                                </span>{" "}
+                                                จากทั้งหมด{" "}
+                                                <span className="font-mono font-medium text-foreground">
+                                                    {totalFilteredCount}
+                                                </span>{" "}
+                                                รายการ (หน้า {safeCurrentPage}/{totalPages})
+                                            </div>
+
+                                            <div className="flex items-center gap-1">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={safeCurrentPage <= 1}
+                                                    onClick={() => setCurrentPage(1)}
+                                                    className="h-8 w-8 p-0 cursor-pointer"
+                                                    title="หน้าแรก"
+                                                >
+                                                    <ChevronsLeft className="size-3.5" />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={safeCurrentPage <= 1}
+                                                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                                    className="h-8 px-2.5 cursor-pointer font-[k-regular] text-xs flex items-center gap-1"
+                                                >
+                                                    <ChevronLeft className="size-3.5" />
+                                                    <span className="hidden sm:inline">ก่อนหน้า</span>
+                                                </Button>
+
+                                                {/* หมายเลขหน้า */}
+                                                <div className="flex items-center gap-1 mx-1">
+                                                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                                                        .filter((page) => {
+                                                            if (totalPages <= 5) return true
+                                                            if (page === 1 || page === totalPages) return true
+                                                            return Math.abs(page - safeCurrentPage) <= 1
+                                                        })
+                                                        .reduce<Array<number | string>>((acc, page, idx, arr) => {
+                                                            if (idx > 0 && page - (arr[idx - 1] as number) > 1) {
+                                                                acc.push(`ellipsis-${page}`)
+                                                            }
+                                                            acc.push(page)
+                                                            return acc
+                                                        }, [])
+                                                        .map((item) =>
+                                                            typeof item === "string" ? (
+                                                                <span
+                                                                    key={item}
+                                                                    className="px-1.5 text-muted-foreground font-mono select-none"
+                                                                >
+                                                                    ...
+                                                                </span>
+                                                            ) : (
+                                                                <Button
+                                                                    key={item}
+                                                                    type="button"
+                                                                    variant={safeCurrentPage === item ? "default" : "outline"}
+                                                                    size="sm"
+                                                                    onClick={() => setCurrentPage(item)}
+                                                                    className={cn(
+                                                                        "h-8 min-w-8 px-2 font-mono text-xs cursor-pointer",
+                                                                        safeCurrentPage === item
+                                                                            ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                                                                            : "text-muted-foreground hover:text-foreground"
+                                                                    )}
+                                                                >
+                                                                    {item}
+                                                                </Button>
+                                                            )
+                                                        )}
+                                                </div>
+
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={safeCurrentPage >= totalPages}
+                                                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                                                    className="h-8 px-2.5 cursor-pointer font-[k-regular] text-xs flex items-center gap-1"
+                                                >
+                                                    <span className="hidden sm:inline">ถัดไป</span>
+                                                    <ChevronRight className="size-3.5" />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={safeCurrentPage >= totalPages}
+                                                    onClick={() => setCurrentPage(totalPages)}
+                                                    className="h-8 w-8 p-0 cursor-pointer"
+                                                    title="หน้าสุดท้าย"
+                                                >
+                                                    <ChevronsRight className="size-3.5" />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
-                        </div>
                         )}
                     </main>
                 </SidebarInset>
@@ -1811,73 +1790,6 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                     </Trace>
                                 </div>
                             )}
-
-                            {/* ส่วนแสดงตัวอย่างรูปหน้าปกหนังสือที่จะบันทึกลง Server */}
-                            <div className="rounded-xl border bg-card p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
-                                <div className="flex items-center gap-4 min-w-0 w-full sm:w-auto">
-                                    {pendingCoverPath ? (
-                                        <a
-                                            href={resolveBookCoverUrl("Y", pendingCoverPath)}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="w-20 aspect-[3/4] rounded-lg overflow-hidden border shadow-xs shrink-0 bg-muted block group relative"
-                                            title="คลิกเพื่อเปิดดูรูปหน้าปกขนาดเต็ม"
-                                        >
-                                            <img
-                                                src={resolveBookCoverUrl("Y", pendingCoverPath)}
-                                                alt="Book cover preview"
-                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                            />
-                                        </a>
-                                    ) : (
-                                        <div className="w-20 aspect-[3/4] rounded-lg border border-dashed bg-muted/40 flex flex-col items-center justify-center text-muted-foreground shrink-0 gap-1">
-                                            <ImageOff className="size-5 opacity-60" />
-                                            <span className="text-[10px] font-[k-light]">ไม่มีปก</span>
-                                        </div>
-                                    )}
-
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-[k-medium] text-sm text-foreground flex items-center gap-1.5">
-                                                <ImageIcon className="size-4 text-primary" />
-                                                รูปหน้าปกหนังสือ (Server Cover)
-                                            </span>
-                                            {pendingCoverPath ? (
-                                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[11px] font-[k-medium]">
-                                                    has_cover = Y
-                                                </Badge>
-                                            ) : (
-                                                <Badge variant="outline" className="bg-muted text-muted-foreground text-[11px] font-[k-regular]">
-                                                    has_cover = N
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        <p className="text-xs font-[k-light] text-muted-foreground">
-                                            {pendingCoverPath
-                                                ? "รูปหน้าปกจากกล้องถูกเตรียมไว้บน Server แล้ว และจะผูกเข้ากับรายการนี้เมื่อกดบันทึก"
-                                                : "ไม่ได้แนบรูปหน้าปกมาจากกล้อง ระบบจะบันทึกสถานะ has_cover เป็น N"}
-                                        </p>
-                                        {pendingCoverPath && (
-                                            <p className="text-[11px] font-mono text-muted-foreground truncate max-w-md">
-                                                {pendingCoverPath}
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {pendingCoverPath && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setPendingCoverPath("")}
-                                        className="text-xs font-[k-medium] text-destructive hover:text-destructive shrink-0 cursor-pointer"
-                                    >
-                                        <Trash2 className="size-3.5 mr-1.5" />
-                                        ไม่ใช้รูปปกนี้
-                                    </Button>
-                                )}
-                            </div>
 
                             {/* ส่วนที่ 1: ข้อมูลบรรณานุกรมทั่วไป (พับซ่อน/เปิดแสดงผลได้ และจำค่าใน localStorage) */}
                             <div className="rounded-xl border bg-card p-4 sm:p-5 space-y-4 shadow-2xs">
@@ -2155,7 +2067,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                             <span className="font-mono text-xs font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20 shrink-0">
                                                 082
                                             </span>
-                                            <span className="truncate">เลขหมู่ (DDC)</span>
+                                            <span className="truncate">Call no</span>
                                         </Label>
                                         <div className="flex-1 min-w-0">
                                             <Input
@@ -2253,10 +2165,10 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                         </div>
                                     </div>
 
-                                    {/* 260 ปีที่พิมพ์ */}
+                                    {/* 260 สถานที่พิมพ์ */}
                                     <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
                                         <Label
-                                            htmlFor="publicationYear"
+                                            htmlFor="publicationPlace"
                                             className={cn(
                                                 "shrink-0 font-[k-medium] text-sm text-foreground/80 flex items-center gap-1.5 cursor-pointer select-none",
                                                 formLayout === "grid" ? "sm:w-36 md:w-38" : "sm:w-48"
@@ -2265,15 +2177,15 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                             <span className="font-mono text-xs font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20 shrink-0">
                                                 260
                                             </span>
-                                            <span className="truncate">ปีที่พิมพ์</span>
+                                            <span className="truncate">สถานที่พิมพ์</span>
                                         </Label>
                                         <div className="flex-1 min-w-0">
                                             <Input
-                                                id="publicationYear"
-                                                value={formData.publicationYear}
-                                                onChange={(e) => handleInputChange("publicationYear", e.target.value)}
-                                                className="font-mono font-medium text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-mono placeholder:font-normal focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
-                                                placeholder="2568"
+                                                id="publicationPlace"
+                                                value={formData.publicationPlace}
+                                                onChange={(e) => handleInputChange("publicationPlace", e.target.value)}
+                                                className="font-[k-medium] text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-[k-light] focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
+                                                placeholder="กรุงเทพฯ"
                                             />
                                         </div>
                                     </div>
@@ -2303,10 +2215,11 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                         </div>
                                     </div>
 
-                                    {/* 260 สถานที่พิมพ์ */}
+
+                                    {/* 260 ปีที่พิมพ์ */}
                                     <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
                                         <Label
-                                            htmlFor="publicationPlace"
+                                            htmlFor="publicationYear"
                                             className={cn(
                                                 "shrink-0 font-[k-medium] text-sm text-foreground/80 flex items-center gap-1.5 cursor-pointer select-none",
                                                 formLayout === "grid" ? "sm:w-36 md:w-38" : "sm:w-48"
@@ -2315,15 +2228,15 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                             <span className="font-mono text-xs font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20 shrink-0">
                                                 260
                                             </span>
-                                            <span className="truncate">สถานที่พิมพ์</span>
+                                            <span className="truncate">ปีที่พิมพ์</span>
                                         </Label>
                                         <div className="flex-1 min-w-0">
                                             <Input
-                                                id="publicationPlace"
-                                                value={formData.publicationPlace}
-                                                onChange={(e) => handleInputChange("publicationPlace", e.target.value)}
-                                                className="font-[k-medium] text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-[k-light] focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
-                                                placeholder="กรุงเทพฯ"
+                                                id="publicationYear"
+                                                value={formData.publicationYear}
+                                                onChange={(e) => handleInputChange("publicationYear", e.target.value)}
+                                                className="font-mono font-medium text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-mono placeholder:font-normal focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
+                                                placeholder="2568"
                                             />
                                         </div>
                                     </div>
@@ -2351,7 +2264,35 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                                 value={formData.physicalExtent}
                                                 onChange={(e) => handleInputChange("physicalExtent", e.target.value)}
                                                 className="font-[k-medium] text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-[k-light] focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
-                                                placeholder="240 หน้า : ภาพประกอบ ; 21 ซม."
+                                                placeholder="240 หน้า : ภาพประกอบ ; 250 บ."
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* 490 แถลงชุด (Series) */}
+                                    <div className={cn(
+                                        "flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3",
+                                        formLayout === "grid" ? "md:col-span-2" : ""
+                                    )}>
+                                        <Label
+                                            htmlFor="seriesStatement"
+                                            className={cn(
+                                                "shrink-0 font-[k-medium] text-sm text-foreground/80 flex items-center gap-1.5 cursor-pointer select-none",
+                                                formLayout === "grid" ? "sm:w-36 md:w-38" : "sm:w-48"
+                                            )}
+                                        >
+                                            <span className="font-mono text-xs font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20 shrink-0">
+                                                490
+                                            </span>
+                                            <span className="truncate">ชื่อชุด</span>
+                                        </Label>
+                                        <div className="flex-1 min-w-0">
+                                            <Input
+                                                id="seriesStatement"
+                                                value={formData.seriesStatement}
+                                                onChange={(e) => handleInputChange("seriesStatement", e.target.value)}
+                                                className="font-[k-medium] text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-[k-light] focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
+                                                placeholder="โบรูโตะตำนานวายุสลาตัน"
                                             />
                                         </div>
                                     </div>
@@ -2376,7 +2317,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                                 value={formData.subject1}
                                                 onChange={(e) => handleInputChange("subject1", e.target.value)}
                                                 className="font-[k-medium] text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-[k-light] focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
-                                                placeholder="คอมพิวเตอร์ -- การเขียนโปรแกรม"
+                                                placeholder="คอมพิวเตอร์ -- การเขียนโปรแกรม -- ภาษาซี"
                                             />
                                         </div>
                                     </div>
@@ -2426,7 +2367,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                                 value={formData.coAuthor1}
                                                 onChange={(e) => handleInputChange("coAuthor1", e.target.value)}
                                                 className="font-[k-medium] text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-[k-light] focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
-                                                placeholder="ชื่อ-นามสกุล"
+                                                placeholder="เพรชตะวัน รักงาม, บรรณาธิการ"
                                             />
                                         </div>
                                     </div>
@@ -2451,7 +2392,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                                 value={formData.coAuthor2}
                                                 onChange={(e) => handleInputChange("coAuthor2", e.target.value)}
                                                 className="font-[k-medium] text-sm w-full h-9 bg-background/50 focus:bg-background text-blue-600 dark:text-blue-400 placeholder:text-muted-foreground/60 placeholder:font-[k-light] focus-visible:border-blue-500 focus-visible:ring-blue-500/20 transition-colors"
-                                                placeholder="ชื่อ-นามสกุล"
+                                                placeholder="Messi, Leoniel, ผู้วาดภาพประกอบ"
                                             />
                                         </div>
                                     </div>
@@ -2515,6 +2456,64 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                         <span>+ เพิ่ม Tag ใหม่เอง</span>
                                     </Button>
                                 </div>
+                            </div>
+
+                            {/* ส่วนแสดงตัวอย่างรูปหน้าปกหนังสือที่จะบันทึกลง Server */}
+                            <div className="rounded-xl border bg-card p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <div className="flex items-center gap-4 min-w-0 w-full sm:w-auto">
+                                    {pendingCoverPath ? (
+                                        <a
+                                            href={resolveBookCoverUrl("Y", pendingCoverPath)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-20 aspect-[3/4] rounded-lg overflow-hidden border shadow-xs shrink-0 bg-muted block group relative"
+                                            title="คลิกเพื่อเปิดดูรูปหน้าปกขนาดเต็ม"
+                                        >
+                                            <img
+                                                src={resolveBookCoverUrl("Y", pendingCoverPath)}
+                                                alt="Book cover preview"
+                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                            />
+                                        </a>
+                                    ) : (
+                                        <div className="w-20 aspect-[3/4] rounded-lg border border-dashed bg-muted/40 flex flex-col items-center justify-center text-muted-foreground shrink-0 gap-1">
+                                            <ImageOff className="size-5 opacity-60" />
+                                            <span className="text-[10px] font-[k-light]">ไม่มีปก</span>
+                                        </div>
+                                    )}
+
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-[k-medium] text-sm text-foreground flex items-center gap-1.5">
+                                                <ImageIcon className="size-4 text-primary" />
+                                                รูปหน้าปกหนังสือ
+                                            </span>
+                                        </div>
+                                        <p className="text-xs font-[k-light] text-muted-foreground">
+                                            {pendingCoverPath
+                                                ? "มีรูปหน้าปก"
+                                                : "ไม่มีรูปหน้าปก"}
+                                        </p>
+                                        {pendingCoverPath && (
+                                            <p className="text-[11px] font-mono text-muted-foreground truncate max-w-md">
+                                                {pendingCoverPath}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {pendingCoverPath && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setPendingCoverPath("")}
+                                        className="text-xs font-[k-medium] text-destructive hover:text-destructive shrink-0 cursor-pointer"
+                                    >
+                                        <Trash2 className="size-3.5 mr-1.5" />
+                                        ไม่ใช้รูปปกนี้
+                                    </Button>
+                                )}
                             </div>
 
                             {/* ส่วนระบุหมายเลขบาร์โค้ดประจำตัวเล่ม (แสดงตลอดเวลาและบังคับกรอกทุกครั้ง) */}
@@ -2844,7 +2843,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                 </DialogContent>
             </Dialog>
 
-            {/* Modal แก้ไขข้อมูลหนังสือ (เฉพาะ Role 1) */}
+            {/* Modal แก้ไขข้อมูลหนังสือ (เฉพาะ Role 2) */}
             <EditBookDialog
                 open={isEditDialogOpen}
                 onOpenChange={setIsEditDialogOpen}
@@ -2885,11 +2884,8 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                             {/* Title header */}
                             <div className="text-center space-y-1 pt-2">
                                 <h2 className="font-[k-medium] text-lg text-foreground">
-                                    เชื่อมต่อกล้องโทรศัพท์
+                                    สแกน QR CODE
                                 </h2>
-                                <p className="font-[k-regular] text-xs text-muted-foreground">
-                                    SESSION ID: <span className="font-[k-medium] text-purple-600 dark:text-purple-400">{user?.username || "-"}</span>
-                                </p>
                             </div>
 
                             {/* QR Code Container with Centered Green Check Badge when Connected */}
@@ -2937,7 +2933,7 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                         >
                                             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-[k-medium] border border-emerald-300 dark:border-emerald-800">
                                                 <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-                                                <span>โทรศัพท์เชื่อมต่อสำเร็จแล้ว</span>
+                                                <span>เชื่อมต่อเรียบร้อย</span>
                                             </div>
                                         </motion.div>
                                     ) : (
@@ -2949,9 +2945,8 @@ Preview: https://liscmubooks.ac.th/book/${response?.bibid || ""}
                                             transition={{ duration: 0.2 }}
                                             className="flex flex-col items-center gap-1.5"
                                         >
-                                            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-sm bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-xs font-[k-medium] border border-amber-300 dark:border-amber-800">
-                                                <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
-                                                <span>สแกน QR CODE เพื่อเชื่อมต่อ</span>
+                                            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-sm  font-[k-regular] text-[14px] text-gray-400">
+                                                <span>SESSION ID {user?.username || "-"}</span>
                                             </div>
                                         </motion.div>
                                     )}
